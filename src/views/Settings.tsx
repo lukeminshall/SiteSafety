@@ -1,0 +1,176 @@
+import { useState } from 'react'
+import { useOrg } from '@/app/session'
+import type { Role, Site, SiteKind } from '@/lib/types'
+import { Empty, Field, Modal, Pill, Qr, useToast } from '@/ui'
+import { KIND } from './Overview'
+
+export const gateUrl = (token: string) => `${location.origin}/g/${token}`
+const ROLES: [Role, string][] = [['admin', 'Admin: everything, including team and settings'], ['manager', 'Manager: runs sites, signs as site manager'], ['supervisor', 'Supervisor: permits, inspections, reports'], ['viewer', 'Viewer: read only'], ['approver', 'Client signatory: sees and signs permits on assigned sites only']]
+
+export function Settings() {
+  const { snap, can } = useOrg()
+  const [edit, setEdit] = useState<Site | 'new' | null>(null)
+  const [qr, setQr] = useState<Site | null>(null)
+  return (
+    <>
+      <div className="head"><div><h1>Settings</h1><p>Sites and their gate QR codes, who signs each step of a permit, and who is on the team.</p></div>
+        {can.manage && <button className="btn pri" onClick={() => setEdit('new')}>Add a site</button>}</div>
+      <div className="card">
+        <div className="card-h"><h2>Sites</h2></div>
+        <div className="tablewrap"><table>
+          <thead><tr><th>Site</th><th>Type</th><th>Site manager</th><th>Locations</th><th /></tr></thead>
+          <tbody>{snap.sites.map(s => (
+            <tr key={s.id}>
+              <td><span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: s.colour }} /><b>{s.name}</b>{!s.active && <Pill tone="mute">Archived</Pill>}</span></td>
+              <td>{KIND[s.kind]}</td><td>{s.manager_name}</td>
+              <td className="small muted">{snap.zones.filter(z => z.site_id === s.id).map(z => z.name).join(', ')}</td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm" onClick={() => setQr(s)}>Gate QR</button> <button className="btn sm" onClick={() => setEdit(s)}>Edit</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        {!snap.sites.length && <Empty>No sites yet. Add your first site to get its gate QR code.</Empty>}
+      </div>
+      <Signatories />
+      {can.admin && <Team />}
+      {edit && <SiteForm site={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {qr && <GateQr site={snap.sites.find(s => s.id === qr.id)!} onClose={() => setQr(null)} />}
+    </>
+  )
+}
+
+function SiteForm({ site, onClose }: { site: Site | null; onClose: () => void }) {
+  const { snap, run, can } = useOrg()
+  const [f, setF] = useState({
+    name: site?.name ?? '', short: site?.short_name ?? '', kind: (site?.kind ?? 'build') as SiteKind, summary: site?.summary ?? '',
+    manager: site?.manager_name ?? '', phase: site?.phase ?? '', progress: site?.progress ?? 0, colour: site?.colour ?? '#2B6190',
+    zones: site ? snap.zones.filter(z => z.site_id === site.id).map(z => z.name).join('\n') : '',
+  })
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: k === 'progress' ? Number(e.target.value) : e.target.value })
+  const save = async () => {
+    const id = await run<string>('upsert_site', { p_org: snap.org.id, p_id: site?.id ?? null, p_name: f.name, p_short: f.short, p_kind: f.kind, p_summary: f.summary,
+      p_manager: f.manager, p_phase: f.phase, p_progress: f.progress, p_colour: f.colour, p_zones: f.zones.split('\n').map(z => z.trim()).filter(Boolean) }, site ? 'Site saved' : 'Site added')
+    if (id) onClose()
+  }
+  return (
+    <Modal title={site ? `Edit ${site.short_name}` : 'Add a site'} onClose={onClose} wide>
+      <div className="fgrid">
+        <Field id="sf-name" label="Site name"><input id="sf-name" value={f.name} onChange={set('name')} placeholder="Northgate General: Ward 7 refurbishment" /></Field>
+        <Field id="sf-short" label="Short name" hint="Shown on chips and the gate"><input id="sf-short" value={f.short} onChange={set('short')} placeholder="Northgate" /></Field>
+        <Field id="sf-kind" label="Type of site" hint="Decides the induction, health declaration, inspections and who signs permits">
+          <select id="sf-kind" value={f.kind} onChange={set('kind')}><option value="build">New build</option><option value="live">Live clinical: working beside patients</option><option value="both">Build in a live setting, including MRI</option></select></Field>
+        <Field id="sf-manager" label="Site manager"><input id="sf-manager" value={f.manager} onChange={set('manager')} /></Field>
+        <Field id="sf-phase" label="Current phase"><input id="sf-phase" value={f.phase} onChange={set('phase')} /></Field>
+        <Field id="sf-progress" label={`Progress: ${f.progress}%`}><input id="sf-progress" type="range" min={0} max={100} step={1} value={f.progress} onChange={set('progress')} /></Field>
+      </div>
+      <Field id="sf-summary" label="Summary"><input id="sf-summary" value={f.summary} onChange={set('summary')} /></Field>
+      <div className="fgrid">
+        <Field id="sf-zones" label="Locations on site, one per line" hint="Used for permits and clash warnings"><textarea id="sf-zones" value={f.zones} onChange={set('zones')} rows={5} /></Field>
+        <Field id="sf-colour" label="Colour"><input id="sf-colour" type="color" value={f.colour} onChange={set('colour')} style={{ height: 42 }} /></Field>
+      </div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span>{site && can.admin && <button className="btn" onClick={() => void run('archive_site', { p_site: site.id, p_active: !site.active }, site.active ? 'Site archived' : 'Site restored').then(onClose)}>{site.active ? 'Archive site' : 'Restore site'}</button>}</span>
+        <span className="row"><button className="btn" onClick={onClose}>Cancel</button><button className="btn pri" disabled={f.name.trim().length < 2} onClick={() => void save()}>Save</button></span>
+      </div>
+    </Modal>
+  )
+}
+
+function GateQr({ site, onClose }: { site: Site; onClose: () => void }) {
+  const { run, can } = useOrg()
+  const toast = useToast()
+  const url = gateUrl(site.gate_token)
+  return (
+    <Modal title={`Gate QR: ${site.short_name}`} onClose={onClose}>
+      <div className="poster">
+        <p className="lbl">Scan to sign in</p>
+        <h2>{site.name}</h2>
+        <Qr text={url} size={240} label={`QR code for the ${site.short_name} gate`} />
+        <ol className="rules"><li>Scan with your phone camera</li><li>First visit: do the induction, about 4 minutes</li><li>Scan again to sign out when you leave</li></ol>
+        <p className="mono small">{url}</p>
+      </div>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span>{can.manage && <button className="btn danger" onClick={() => void run('reset_gate_token', { p_site: site.id }, 'New QR code made. Print and replace the old one.')}>Replace code</button>}</span>
+        <span className="row">
+          <button className="btn" onClick={() => { void navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Copy failed: select the link and copy it')) }}>Copy link</button>
+          <a className="btn" href={url} target="_blank" rel="noreferrer">Open the gate page</a>
+          <button className="btn pri" onClick={() => window.print()}>Print poster</button>
+        </span>
+      </div>
+      <p className="muted small">Replacing the code stops the old poster working. Do it if a poster is photographed and shared off site.</p>
+    </Modal>
+  )
+}
+
+function Signatories() {
+  const { snap, run, can } = useOrg()
+  const [s, setS] = useState(snap.sites[0]?.id ?? '')
+  const roles = Array.from(new Set(['Site manager', ...snap.permit_types.flatMap(t => [...t.base_roles, ...t.live_roles])]))
+  const [role, setRole] = useState(roles[0])
+  const [user, setUser] = useState('')
+  const [display, setDisplay] = useState('')
+  const [email, setEmail] = useState('')
+  const list = snap.approvers.filter(a => a.site_id === s)
+  const member = snap.members.find(m => m.user_id === user)
+  if (!snap.sites.length) return null
+  return (
+    <div className="card">
+      <div className="card-h"><div><h2>Permit signatories</h2><p className="muted small">Who signs each step of a permit's approval chain, per site. Client staff such as the IPC nurse join as a client signatory and only see permits on their sites. Admins and managers can always sign the site manager step.</p></div>
+        <select className="btn" aria-label="Site" value={s} onChange={e => setS(e.target.value)}>{snap.sites.map(x => <option key={x.id} value={x.id}>{x.short_name}</option>)}</select></div>
+      <div className="tablewrap"><table>
+        <thead><tr><th>Role in the chain</th><th>Signs as</th><th>Alert email</th><th /></tr></thead>
+        <tbody>{roles.map(r => {
+          const rows = list.filter(a => a.role === r)
+          return rows.length ? rows.map(a => (
+            <tr key={a.id}><td><b>{r}</b></td><td>{a.display_name}</td><td className="small">{a.email ?? <span className="muted">None</span>}</td>
+              <td style={{ textAlign: 'right' }}>{can.manage && <button className="btn sm" onClick={() => void run('remove_approver', { p_id: a.id }, 'Removed')}>Remove</button>}</td></tr>
+          )) : <tr key={r}><td><b>{r}</b></td><td colSpan={3} className="muted">{r === 'Site manager' ? 'Admins and managers' : 'Nobody yet: permits needing this step will wait'}</td></tr>
+        })}</tbody>
+      </table></div>
+      {can.manage && <div className="addrow">
+        <Field id="ap-role" label="Role"><select id="ap-role" value={role} onChange={e => setRole(e.target.value)}>{roles.map(r => <option key={r}>{r}</option>)}</select></Field>
+        <Field id="ap-user" label="Team member"><select id="ap-user" value={user} onChange={e => { setUser(e.target.value); const m = snap.members.find(x => x.user_id === e.target.value); setDisplay(m?.name ?? ''); setEmail(m?.email ?? '') }}>
+          <option value="">Choose</option>{snap.members.map(m => <option key={m.user_id} value={m.user_id}>{m.name} ({m.role})</option>)}</select></Field>
+        <Field id="ap-display" label="Signs as"><input id="ap-display" value={display} onChange={e => setDisplay(e.target.value)} placeholder="Claire Dunn, IPC nurse" /></Field>
+        <Field id="ap-email" label="Alert email"><input id="ap-email" type="email" value={email} onChange={e => setEmail(e.target.value)} /></Field>
+        <button className="btn pri" disabled={!member || display.trim().length < 2} onClick={() => void run('set_approver', { p_site: s, p_role: role, p_user: user, p_display: display, p_email: email || null }, 'Signatory added').then(() => { setUser(''); setDisplay(''); setEmail('') })}>Add</button>
+      </div>}
+    </div>
+  )
+}
+
+function Team() {
+  const { snap, run } = useOrg()
+  const toast = useToast()
+  const [role, setRole] = useState<Role>('supervisor')
+  const [label, setLabel] = useState('')
+  const link = (code: string) => `${location.origin}/join/${code}`
+  return (
+    <div className="card">
+      <div className="card-h"><div><h2>Team</h2><p className="muted small">Invite people with a link. They sign in, give their name, and join with the role you chose. Links last 14 days and work once.</p></div></div>
+      <div className="tablewrap"><table>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th /></tr></thead>
+        <tbody>{snap.members.map(m => (
+          <tr key={m.user_id}><td><b>{m.name}</b>{m.user_id === snap.me.user_id && <span className="muted"> (you)</span>}</td><td className="small">{m.email}</td>
+            <td>{m.user_id === snap.me.user_id ? m.role : <select className="btn sm" aria-label={`Role for ${m.name}`} value={m.role} onChange={e => void run('set_member_role', { p_org: snap.org.id, p_user: m.user_id, p_role: e.target.value }, 'Role changed')}>
+              {ROLES.map(([r]) => <option key={r} value={r}>{r}</option>)}</select>}</td>
+            <td style={{ textAlign: 'right' }}>{m.user_id !== snap.me.user_id && <button className="btn sm danger" onClick={() => void run('set_member_role', { p_org: snap.org.id, p_user: m.user_id, p_role: 'remove' }, `${m.name} removed`)}>Remove</button>}</td></tr>
+        ))}</tbody>
+      </table></div>
+      {snap.invites.length > 0 && <>
+        <p className="lbl" style={{ margin: '14px 0 6px' }}>Open invites</p>
+        <div className="checks">{snap.invites.map(i => (
+          <div className="check" key={i.code} style={{ alignItems: 'center', justifyContent: 'space-between', cursor: 'default' }}>
+            <span><b>{i.label || i.role}</b> <span className="muted">{i.role}</span><br /><span className="mono small">{link(i.code)}</span></span>
+            <span className="row"><button className="btn sm" onClick={() => { void navigator.clipboard.writeText(link(i.code)).then(() => toast('Invite link copied'), () => toast('Copy failed')) }}>Copy</button>
+              <button className="btn sm danger" onClick={() => void run('revoke_invite', { p_code: i.code }, 'Invite withdrawn')}>Withdraw</button></span>
+          </div>
+        ))}</div>
+      </>}
+      <div className="addrow">
+        <Field id="iv-label" label="Who is it for"><input id="iv-label" value={label} onChange={e => setLabel(e.target.value)} placeholder="Claire Dunn, IPC nurse" /></Field>
+        <Field id="iv-role" label="Role"><select id="iv-role" value={role} onChange={e => setRole(e.target.value as Role)}>{ROLES.map(([r, d]) => <option key={r} value={r}>{d}</option>)}</select></Field>
+        <button className="btn pri" onClick={() => void run<string>('create_invite', { p_org: snap.org.id, p_role: role, p_label: label || null }, 'Invite created: copy the link below').then(() => setLabel(''))}>Create invite link</button>
+      </div>
+    </div>
+  )
+}

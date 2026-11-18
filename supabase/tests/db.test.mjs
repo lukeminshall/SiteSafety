@@ -1,0 +1,144 @@
+/* Database tests: schema, row level security and workflow rules, run in
+   in-memory Postgres (PGlite) with stand-ins for Supabase's auth.jwt().
+   Run: npm run test:db   Every line should start with PASS. */
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+
+const file = p => readFileSync(new URL(p, import.meta.url), 'utf8');
+const db = new PGlite();
+await db.exec(file('../local.sql'));
+await db.exec(file('../migrations/001_init.sql'));
+await db.exec(file('../demo.sql'));
+
+let fails = 0;
+const ok = (name, cond) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + name); };
+const as = async (sub, sql, params) => {
+  await db.exec('reset role');
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [sub ? JSON.stringify({ sub }) : '{}']);
+  await db.exec(sub ? 'set role authenticated' : 'set role anon');
+  try { return await db.query(sql, params); } finally { await db.exec('reset role'); }
+};
+const one = async (sub, sql, params) => (await as(sub, sql, params)).rows[0];
+const throws = async (sub, sql, params, msg) => { try { await as(sub, sql, params); return false; } catch (e) { return msg ? String(e.message).includes(msg) : true; } };
+
+// --- Organisation setup ---------------------------------------------------
+const org = (await one('u_admin', `select public.create_org('Calder Build', 'Ann Admin') as id`)).id;
+ok('admin creates an organisation', !!org);
+ok('anon cannot create an organisation', await throws(null, `select public.create_org('X','Y')`));
+await db.query(`select public.seed_demo($1, 'u_admin')`, [org]);
+const otherOrg = (await one('u_other', `select public.create_org('Other Co', 'Olly Other') as id`)).id;
+
+const snap = async (sub, o = org) => (await one(sub, `select public.org_snapshot($1) as s`, [o])).s;
+const s1 = await snap('u_admin');
+ok('snapshot has three demo sites', s1.sites.length === 3);
+ok('snapshot has permit types and templates', s1.permit_types.length === 6 && s1.inspection_templates.length === 5);
+ok('outsider sees nothing of another org', (await snap('u_other')).sites.length === 0 && (await snap('u_other')).workers.length === 0);
+ok('outsider cannot read tables directly', (await as('u_other', `select * from public.workers where org_id = $1`, [org])).rows.length === 0);
+ok('anon cannot read tables', await throws(null, `select * from public.workers`));
+ok('clients cannot write tables directly', await throws('u_admin', `update public.sites set name = 'x' where org_id = $1`, [org]));
+
+const ldc = s1.sites.find(s => s.short_name === 'Leeds');
+const ngh = s1.sites.find(s => s.short_name === 'Northgate');
+
+// --- Invites and roles ----------------------------------------------------
+const code = (await one('u_admin', `select public.create_invite($1, 'supervisor', 'Site supervisor') as c`, [org])).c;
+ok('non-admin cannot create invites', await throws('u_other', `select public.create_invite($1, 'admin')`, [org]));
+await as('u_sup', `select public.accept_invite($1, 'Sid Super')`, [code]);
+ok('invite makes a supervisor', (await snap('u_sup')).me.role === 'supervisor');
+ok('invite cannot be reused', await throws('u_x', `select public.accept_invite($1, 'Xavier X')`, [code], 'invite-invalid'));
+const code2 = (await one('u_admin', `select public.create_invite($1, 'approver', 'Trust IPC') as c`, [org])).c;
+await as('u_ipc', `select public.accept_invite($1, 'Claire Dunn')`, [code2]);
+await as('u_admin', `select public.set_approver($1, 'Trust IPC', 'u_ipc', 'Claire Dunn, IPC nurse')`, [ngh.id]);
+const ipcSnap = await snap('u_ipc');
+ok('approver sees only assigned sites', ipcSnap.sites.length === 1 && ipcSnap.sites[0].id === ngh.id);
+ok('approver sees no workers or incidents', ipcSnap.workers.length === 0 && ipcSnap.incidents.length === 0);
+ok('approver sees permits on their site only', ipcSnap.permits.length > 0 && ipcSnap.permits.every(p => p.site_id === ngh.id));
+ok('supervisor cannot add a site', await throws('u_sup', `select public.upsert_site($1, null, 'New', 'New', 'build', '', '', '', 0, null, null)`, [org], 'not-allowed'));
+
+// --- Permit chain ---------------------------------------------------------
+const clinical = s1.permit_types.find(t => t.key === 'clinical');
+const pid = (await one('u_sup', `select public.raise_permit($1, $2, 'Ward 7 enclosure', 'Core two holes through the corridor wall', 'Gemma Lyons') as id`, [ngh.id, clinical.id])).id;
+let ap = (await as('u_admin', `select role from public.permit_approvals where permit_id = $1 order by step`, [pid])).rows.map(r => r.role);
+ok('clinical permit on a live site needs site manager then Trust IPC', JSON.stringify(ap) === JSON.stringify(['Site manager', 'Trust IPC']));
+ok('cannot approve before controls are ticked', await throws('u_admin', `select public.approve_permit($1)`, [pid], 'controls-incomplete'));
+for (let i = 1; i <= clinical.controls.length; i++) await as('u_sup', `select public.set_permit_control($1, $2, true)`, [pid, i]);
+ok('IPC cannot sign before the site manager', await throws('u_ipc', `select public.approve_permit($1)`, [pid], 'not-your-step'));
+ok('supervisor cannot sign as site manager', await throws('u_sup', `select public.approve_permit($1)`, [pid], 'not-your-step'));
+await as('u_admin', `select public.approve_permit($1)`, [pid]);
+ok('cannot issue with approvals outstanding', await throws('u_sup', `select public.issue_permit($1)`, [pid], 'approvals-incomplete'));
+await as('u_ipc', `select public.approve_permit($1)`, [pid]);
+const signed = (await as('u_admin', `select signed_by_name from public.permit_approvals where permit_id = $1 order by step`, [pid])).rows.map(r => r.signed_by_name);
+ok('IPC signs under their approver name', signed[1] === 'Claire Dunn, IPC nurse');
+ok('approver cannot issue a permit', await throws('u_ipc', `select public.issue_permit($1)`, [pid], 'not-allowed'));
+await as('u_sup', `select public.issue_permit($1)`, [pid]);
+const live = await one('u_admin', `select status, extract(epoch from valid_to - valid_from)::int as secs from public.permits where id = $1`, [pid]);
+ok('issued permit is live for the type maximum', live.status === 'live' && live.secs === 6 * 3600);
+ok('controls lock once live', await throws('u_sup', `select public.set_permit_control($1, 1, false)`, [pid], 'permit-not-pending'));
+await as('u_sup', `select public.close_permit($1, 'Done')`, [pid]);
+ok('permit closes', (await one('u_admin', `select status from public.permits where id = $1`, [pid])).status === 'closed');
+const hot = s1.permit_types.find(t => t.key === 'hot');
+const hp = (await one('u_sup', `select public.raise_permit($1, $2, 'Roof plant deck', 'Cut and weld bracket supports', 'Lewis Hart') as id`, [ldc.id, hot.id])).id;
+ap = (await as('u_admin', `select role from public.permit_approvals where permit_id = $1 order by step`, [hp])).rows.map(r => r.role);
+ok('hot work on a new build needs only the site manager', JSON.stringify(ap) === JSON.stringify(['Site manager']));
+
+// --- Gate -----------------------------------------------------------------
+const token = (await db.query(`select gate_token from public.sites where id = $1`, [ngh.id])).rows[0].gate_token;
+const info = (await one(null, `select public.gate_info($1) as j`, [token])).j;
+ok('gate info works for anon', info.site.kind === 'live' && info.questions.length >= 3);
+ok('gate info does not leak answers', !JSON.stringify(info.questions).includes('"correct"'));
+ok('bad token is refused', (await one(null, `select public.gate_info('nope') as j`)).j.error === 'gate-not-found');
+const answers = {};
+for (const q of info.questions) {
+  for (let i = 0; i < q.options.length; i++) {
+    const r = (await one(null, `select public.gate_check_answer($1, $2, $3) as j`, [token, q.id, i])).j;
+    if (r.correct) { answers[q.id] = i; break; }
+  }
+}
+const signIn = (extra = {}) => {
+  const a = { name: 'Test Worker', company: 'Apex Dryline', trade: 'Dryliner', mobile: '', card_type: 'Blue: Skilled', card_no: '12345678', expiry: '2030-01-01', answers, health: true, rams: 'RAMS-002', sig: 'Test Worker', ...extra };
+  return one(null, `select public.gate_sign_in($1,$2,$3,$4,$5,$6,$7,$8::date,$9::jsonb,$10,$11,$12) as j`,
+    [token, a.name, a.company, a.trade, a.mobile, a.card_type, a.card_no, a.expiry, JSON.stringify(a.answers), a.health, a.rams, a.sig]).then(r => r.j);
+};
+ok('expired card refused at the gate', (await signIn({ expiry: '2020-01-01' })).error === 'card-expired');
+ok('wrong induction answer refused', (await signIn({ answers: {} })).error === 'induction-incomplete');
+ok('health declaration required on a live site', (await signIn({ health: false })).error === 'health-required');
+ok('signature must match name', (await signIn({ sig: 'Someone' })).error === 'signature-mismatch');
+const pass = await signIn();
+ok('worker signs in and gets a pass', !!pass.pass_code && pass.inducted_before === false);
+ok('card check says inducted next time', (await one(null, `select public.gate_check_card($1, '12345678') as j`, [token])).j.inducted === true);
+const again = await signIn({ answers: null, sig: '', rams: null });
+ok('returning worker skips induction and keeps the same pass', again.pass_code === pass.pass_code && again.inducted_before === true);
+const rep = (await one(null, `select public.gate_report($1, $2, 'Unsafe condition', 'Trailing lead by lift 3 again') as j`, [token, pass.pass_code])).j;
+ok('worker can report from their pass', /^INC-/.test(rep.ref));
+ok('worker cannot report with a made-up pass', (await one(null, `select public.gate_report($1, 'fake', 'Near miss', 'Something') as j`, [token])).j.error === 'pass-not-found');
+await one(null, `select public.gate_sign_out($1, $2) as j`, [token, pass.pass_code]);
+ok('worker signs out', (await one(null, `select public.gate_status($1, $2) as j`, [token, pass.pass_code])).j.on_site === false);
+ok('anon cannot call staff functions', await throws(null, `select public.org_snapshot($1)`, [org]));
+
+// --- Inspections, incidents, actions, talks ------------------------------
+const icra = s1.inspection_templates.find(t => t.key === 'icra');
+const results = icra.items.map((_, i) => ({ r: i === 0 ? 'fail' : 'pass', note: i === 0 ? 'Gap at the soffit by bay 2' : '' }));
+ok('failed item needs a note', await throws('u_sup', `select public.submit_inspection($1, $2, $3::jsonb)`, [ngh.id, icra.id, JSON.stringify(results.map(r => ({ ...r, note: '' })))], 'fail-needs-note'));
+const insRef = (await one('u_sup', `select public.submit_inspection($1, $2, $3::jsonb) as r`, [ngh.id, icra.id, JSON.stringify(results)])).r;
+ok('failed inspection item raises an action', (await as('u_admin', `select 1 from public.actions where source_ref = $1`, [insRef])).rows.length === 1);
+const inc = (await one('u_sup', `select public.report_incident($1, 'Injury', 'Fell from podium steps, suspected wrist fracture', true, false) as r`, [ngh.id])).r;
+const incRow = await one('u_admin', `select riddor, riddor_reason from public.incidents where ref = $1`, [inc]);
+ok('specified injury flagged RIDDOR', incRow.riddor === true && /10 days/.test(incRow.riddor_reason));
+const ipcInc = (await one('u_sup', `select public.report_incident($1, 'Infection control breach', 'Hoarding door propped open again') as r`, [ngh.id])).r;
+ok('infection control breach queues a Trust IPC alert', (await db.query(`select 1 from public.notifications where subject like $1 and to_role = 'Trust IPC'`, [ipcInc + '%'])).rows.length === 1);
+const anAction = (await db.query(`select id from public.actions where org_id = $1 and status = 'open' limit 1`, [org])).rows[0].id;
+ok('outsiders cannot complete actions', await throws('u_other', `select public.complete_action($1)`, [anAction], 'not-allowed'));
+ok('approvers cannot complete actions', await throws('u_ipc', `select public.complete_action($1)`, [anAction], 'not-allowed'));
+const ws = (await snap('u_admin')).workers.filter(w => ['Gemma Lyons', 'Ruth Kemp'].includes(w.name)).map(w => w.id);
+const talk = s1.talks[0];
+const tb = (await one('u_sup', `select public.record_briefing($1, $2, $3::uuid[]) as r`, [ngh.id, talk.id, ws])).r;
+ok('toolbox talk recorded with attendees', /^TBT-/.test(tb));
+const exp = (await snap('u_admin')).workers.find(w => w.name === 'Joe Fielding');
+ok('staff cannot sign in a worker with an expired card', await throws('u_sup', `select public.staff_sign_in($1, $2)`, [exp.id, ldc.id], 'card-expired'));
+const s2 = await snap('u_admin');
+ok('events record the activity', s2.events.length > 10);
+ok('refs are sequential per org', s2.permits.every(p => /^PTW-\d{4}$/.test(p.ref)));
+ok('other org snapshot is still empty of demo data', (await snap('u_other', otherOrg)).workers.length === 0);
+
+console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
+process.exit(fails ? 1 : 0);
