@@ -1,10 +1,13 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
 import type { Role, Site, SiteKind } from '@/lib/types'
 import { Empty, Field, Modal, Pill, Qr, useToast } from '@/ui'
 import { KIND } from './Overview'
 
-export const gateUrl = (token: string) => `${location.origin}/g/${token}`
+// Full link to a route, for QR codes and invites. Works with either router.
+export const appUrl = (path: string) => import.meta.env.VITE_HASH_ROUTER ? `${location.href.split('#')[0]}#${path}` : `${location.origin}${path}`
+export const gateUrl = (token: string) => appUrl(`/g/${token}`)
 const ROLES: [Role, string][] = [['admin', 'Admin: everything, including team and settings'], ['manager', 'Manager: runs sites, signs as site manager'], ['supervisor', 'Supervisor: permits, inspections, reports'], ['viewer', 'Viewer: read only'], ['approver', 'Client signatory: sees and signs permits on assigned sites only']]
 
 export function Settings() {
@@ -92,7 +95,7 @@ function GateQr({ site, onClose }: { site: Site; onClose: () => void }) {
         <span>{can.manage && <button className="btn danger" onClick={() => void run('reset_gate_token', { p_site: site.id }, 'New QR code made. Print and replace the old one.')}>Replace code</button>}</span>
         <span className="row">
           <button className="btn" onClick={() => { void navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Copy failed: select the link and copy it')) }}>Copy link</button>
-          <a className="btn" href={url} target="_blank" rel="noreferrer">Open the gate page</a>
+          <Link className="btn" to={`/g/${site.gate_token}`}>Open the gate page</Link>
           <button className="btn pri" onClick={() => window.print()}>Print poster</button>
         </span>
       </div>
@@ -143,7 +146,7 @@ function Team() {
   const toast = useToast()
   const [role, setRole] = useState<Role>('supervisor')
   const [label, setLabel] = useState('')
-  const link = (code: string) => `${location.origin}/join/${code}`
+  const link = (code: string) => appUrl(`/join/${code}`)
   return (
     <div className="card">
       <div className="card-h"><div><h2>Team</h2><p className="muted small">Invite people with a link. They sign in, give their name, and join with the role you chose. Links last 14 days and work once.</p></div></div>
