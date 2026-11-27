@@ -33,12 +33,12 @@ export function Permits() {
                 const t = type(p.type_id), n = nextStep(p, snap.permit_approvals), m = p.valid_to ? minsTo(p.valid_to) : 0
                 const mine = n && canSign(snap, p.site_id, n.role)
                 return (
-                  <button className="pcard" key={p.id} onClick={() => setOpen(p.id)}>
+                  <button className={`pcard s-${k}`} key={p.id} onClick={() => setOpen(p.id)}>
                     <div className="row" style={{ justifyContent: 'space-between' }}><span className="mono">{p.ref}</span><Pill tone={special(t?.key) ? 'acc' : 'mute'}>{t?.label}</Pill></div>
                     <div className="ttl">{p.description}</div>
                     <div className="meta">{p.zone}{siteId === 'all' ? `, ${site(p.site_id)?.short_name}` : ''}. Holder {p.holder_name}</div>
                     {k === 'awaiting' && n && <div className="meta">Next: <b>{n.role}</b>{mine ? <> · <span className="you">yours to sign</span></> : null}</div>}
-                    {k === 'live' && p.valid_to && <div><Pill tone={m < 0 ? 'bad' : m <= 60 ? 'warn' : 'ok'}>{m < 0 ? 'Expired' : `Until ${tm(p.valid_to)}${m <= 60 ? `, ${m} min left` : ''}`}</Pill></div>}
+                    {k === 'live' && p.valid_to && <TimeLeft from={p.valid_from} to={p.valid_to} mins={m} />}
                     {k === 'closed' && <div className="meta">{p.status === 'cancelled' ? 'Rejected' : 'Closed'} {when(p.closed_at || p.raised_at)}</div>}
                   </button>
                 )
@@ -162,5 +162,19 @@ function NewPermit({ onClose, onCreated }: { onClose: () => void; onCreated: (id
       {clash.length > 0 && <div className="note n-warn">{clash.map(c => c.ref).join(', ')} is already live in {z}.</div>}
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn pri" disabled={busy || desc.trim().length < 5} onClick={() => void save()}>Send for approval</button></div>
     </Modal>
+  )
+}
+
+// How much of the permit's validity is left, as a bar and in words.
+function TimeLeft({ from, to, mins }: { from: string | null; to: string; mins: number }) {
+  const start = from ? new Date(from).getTime() : Date.now(), end = new Date(to).getTime()
+  const left = Math.max(0, Math.min(1, (end - Date.now()) / Math.max(1, end - start)))
+  const tone = mins < 0 ? 'bad' : mins <= 60 ? 'warn' : ''
+  const words = mins < 0 ? 'Expired' : mins < 60 ? `${mins} min left` : `${Math.floor(mins / 60)} h ${mins % 60} min left`
+  return (
+    <div>
+      <div className="row small" style={{ justifyContent: 'space-between', marginBottom: 4 }}><span className="muted">Until {tm(to)}</span><b className={tone ? `pill p-${tone}` : 'num'}>{words}</b></div>
+      <div className={`clockbar ${tone}`}><span style={{ width: `${left * 100}%` }} /></div>
+    </div>
   )
 }

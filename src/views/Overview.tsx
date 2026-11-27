@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
-import { actionOverdue, alerts, dayDiff, dueList, stage, tm } from '@/lib/derive'
+import { actionOverdue, alerts, dayDiff, dueList, fullDate, stage, tm } from '@/lib/derive'
 import { Empty, Pill } from '@/ui'
 
 export function Overview() {
@@ -20,7 +20,7 @@ export function Overview() {
   return (
     <>
       <div className="head">
-        <div><h1>{scopeName}</h1><p>Who is on site, what is live, and what needs someone's attention before the end of the shift.</p></div>
+        <div><p className="mono">{fullDate(new Date())} · Site safety board</p><h1>{scopeName}</h1><p>Who is on site, what is live, and what needs someone's attention before the end of the shift.</p></div>
         <div className="row"><Link className="btn" to="/incidents?new=1">Report something</Link><Link className="btn pri" to="/permits?new=1">Request a permit</Link></div>
       </div>
 
@@ -47,7 +47,7 @@ export function Overview() {
           </div>
         </div>
         <div className="card">
-          <div className="card-h"><h2>Live on site</h2><Pill tone="acc">Updates every 30 seconds</Pill></div>
+          <div className="card-h"><h2>Live on site</h2><span className="muted small">Updates every 30 seconds</span></div>
           <div className="feed">
             {snap.events.filter(e => !e.site_id || inScope(e.site_id)).slice(0, 20).map(e => (
               <div key={e.id}><time>{dayDiff(e.at) === 0 ? tm(e.at) : `${new Date(e.at).getDate()}/${new Date(e.at).getMonth() + 1}`}</time>
@@ -66,7 +66,7 @@ export function Overview() {
           const pl = snap.permits.filter(p => p.site_id === s.id && p.status === 'live').length
           const a = snap.actions.filter(x => x.site_id === s.id && x.status === 'open').length
           return (
-            <div className="card sitecard" key={s.id}>
+            <div className="card sitecard" key={s.id} style={{ ['--site' as string]: s.colour }}>
               <div className="row" style={{ justifyContent: 'space-between' }}><h3>{s.name}</h3><Pill tone={s.kind === 'build' ? 'info' : s.kind === 'live' ? 'ok' : 'warn'}>{KIND[s.kind]}</Pill></div>
               {s.summary && <p className="muted small">{s.summary}</p>}
               <div><div className="row small" style={{ justifyContent: 'space-between' }}><span>{s.phase}</span><span className="num">{s.progress}%</span></div><div className="progress"><span style={{ width: `${s.progress}%` }} /></div></div>

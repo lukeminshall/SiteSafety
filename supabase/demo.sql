@@ -62,7 +62,7 @@ begin
     end loop;
     if w.onsite then
       insert into public.attendance (org_id, site_id, worker_id, signed_in_at)
-      values (p_org, w.site, wid, least(now() - interval '20 minutes', today + interval '7 hours' + make_interval(mins => (random() * 45)::int)));
+      values (p_org, w.site, wid, now() - interval '90 minutes' - make_interval(mins => (random() * 240)::int));
     end if;
   end loop;
 
@@ -122,14 +122,15 @@ begin
     (rcc, 'magnet', 'Tom Ellery', 1, array['Callum Reid','Hannah Moss','Owen Price'])) b(site, talk, by, ago, names);
 
   delete from public.events where org_id = p_org;
+  -- The feed reads as the last few hours, whatever time the demo is opened.
   insert into public.events (org_id, site_id, at, text) values
-  (p_org, ldc, today + interval '7 hours', 'Working at height permit issued to Kieran Booth'),
-  (p_org, rcc, today + interval '7 hours 10 minutes', 'Infection control hoarding check completed: 6 of 6 passed'),
-  (p_org, ngh, today + interval '7 hours 20 minutes', 'Fire safety check completed: 4 of 4 passed'),
-  (p_org, ngh, today + interval '7 hours 45 minutes', 'Working at height permit issued to Gemma Lyons'),
-  (p_org, rcc, today + interval '8 hours', 'Hot work permit issued to Hannah Moss'),
-  (p_org, ngh, least(now() - interval '5 minutes', today + interval '9 hours 41 minutes'), 'Live clinical area access approved by Priya Shah. Waiting for Trust IPC'),
-  (p_org, rcc, least(now() - interval '2 minutes', today + interval '10 hours 2 minutes'), 'MRI zone screening log: 6 people and 41 tools checked in');
+  (p_org, ldc, now() - interval '5 hours', 'Working at height permit issued to Kieran Booth'),
+  (p_org, rcc, now() - interval '4 hours 50 minutes', 'Infection control hoarding check completed: 6 of 6 passed'),
+  (p_org, ngh, now() - interval '4 hours 40 minutes', 'Fire safety check completed: 4 of 4 passed'),
+  (p_org, ngh, now() - interval '4 hours 15 minutes', 'Working at height permit issued to Gemma Lyons'),
+  (p_org, rcc, now() - interval '2 hours', 'Hot work permit issued to Hannah Moss'),
+  (p_org, ngh, now() - interval '40 minutes', 'Live clinical area access approved by Priya Shah. Waiting for Trust IPC'),
+  (p_org, rcc, now() - interval '12 minutes', 'MRI zone screening log: 6 people and 41 tools checked in');
 end $$;
 
 create or replace function public.upsert_site_raw(p_org uuid, p_name text, p_short text, p_kind text, p_summary text,

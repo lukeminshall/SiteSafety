@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useOrg, useSession } from './session'
-import { actionOverdue, dueList, stage } from '@/lib/derive'
+import { actionOverdue, dayLabel, dueList, stage, tm } from '@/lib/derive'
 
 export function Shell() {
   const { snap, siteId, setSiteId, inScope, orgs, switchOrg, can } = useOrg()
@@ -35,9 +36,9 @@ export function Shell() {
               {orgs.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           )}
-          <span>{name || snap.me.name} · {snap.me.role}</span>
-          {signOut && <button className="btn sm" onClick={signOut}>Sign out</button>}
           {!live && <DemoNote />}
+          <div className="whoami"><i aria-hidden="true">{initials(name || snap.me.name)}</i><span>{name || snap.me.name}<br /><small>{snap.me.role === 'approver' ? 'Client signatory' : snap.me.role}</small></span></div>
+          {signOut && <button className="btn sm" onClick={signOut}>Sign out</button>}
         </div>
       </aside>
       <div className="main">
@@ -50,7 +51,7 @@ export function Shell() {
               </button>
             ))}
           </div>
-          {!live && <span className="pill p-acc">Demo: data stays in this browser</span>}
+          <Clock />
         </header>
         <main className="content"><Outlet /></main>
       </div>
@@ -65,9 +66,18 @@ function DemoNote() {
     location.reload()
   }
   return (
-    <>
-      <span>Demo mode. You can sign every role, so try the whole permit chain.</span>
+    <div className="demo-tag">
+      <b>Demo</b>
+      <span>Sample data, kept in this browser. You can sign every role, so try a permit end to end.</span>
       <button className="btn sm" onClick={() => void reset()}>Reset demo data</button>
-    </>
+    </div>
   )
+}
+
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('')
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 15000); return () => window.clearInterval(t) }, [])
+  return <div className="clock"><span className="live">Live</span><span>{dayLabel(now)}</span><b className="num">{tm(now)}</b></div>
 }
