@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const file = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const db = new PGlite();
 await db.exec(file('../local.sql'));
-await db.exec(file('../migrations/001_init.sql'));
+for (const m of ['001_init.sql', '002_site_plan.sql']) await db.exec(file('../migrations/' + m));
 await db.exec(file('../demo.sql'));
 
 let fails = 0;
@@ -139,6 +139,20 @@ const s2 = await snap('u_admin');
 ok('events record the activity', s2.events.length > 10);
 ok('refs are sequential per org', s2.permits.every(p => /^PTW-\d{4}$/.test(p.ref)));
 ok('other org snapshot is still empty of demo data', (await snap('u_other', otherOrg)).workers.length === 0);
+
+// --- Site plans and zones ------------------------------------------------
+const s3 = await snap('u_admin');
+const rccSite = s3.sites.find(s => s.short_name === 'Riverside');
+ok('demo zones have plan positions', s3.zones.filter(z => z.site_id === rccSite.id).every(z => z.w > 0 && z.h > 0));
+ok('people on site are placed in zones', s3.attendance.filter(a => !a.signed_out_at && a.zone_id).length >= 8);
+const rtoken = (await db.query(`select gate_token from public.sites where id = $1`, [rccSite.id])).rows[0].gate_token;
+const rinfo = (await one(null, `select public.gate_info($1) as j`, [rtoken])).j;
+ok('gate offers work zones but not occupied clinical areas', rinfo.zones.length > 0 && !rinfo.zones.some(z => /occupied/i.test(z.name)));
+ok('supervisor cannot change a site plan', await throws('u_sup', `select public.set_site_plan($1, 100, 60, '[]'::jsonb)`, [rccSite.id], 'not-allowed'));
+await as('u_admin', `select public.set_site_plan($1, 100, 60, $2::jsonb)`, [rccSite.id, JSON.stringify([{ name: 'Quench pipe route', x: 66, y: 37, w: 10, h: 2, kind: 'route' }])]);
+ok('admin can add a zone to the plan', (await snap('u_admin')).zones.some(z => z.name === 'Quench pipe route'));
+const zr = (await one('u_sup', `select public.report_incident($1, 'Near miss', 'Ladder footed on a wet floor', false, false, 'MRI scan room') as r`, [rccSite.id])).r;
+ok('incidents can be pinned to a zone', (await one('u_admin', `select zone from public.incidents where ref = $1`, [zr])).zone === 'MRI scan room');
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

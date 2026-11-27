@@ -3,9 +3,12 @@
 // reload. Loaded only in demo mode (dynamic import from backend.ts).
 import type { PGlite } from '@electric-sql/pglite'
 import local from '../../supabase/local.sql?raw'
-import migration from '../../supabase/migrations/001_init.sql?raw'
 import demo from '../../supabase/demo.sql?raw'
 import { DEMO_USER } from './backend'
+
+// Every migration, in file-name order, exactly as Supabase runs them.
+const files = import.meta.glob('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const migration = Object.keys(files).sort().map(k => files[k]).join('\n')
 
 // A new schema or demo script gets a fresh database rather than a broken one.
 function hash(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33) ^ s.charCodeAt(i); return (h >>> 0).toString(36) }

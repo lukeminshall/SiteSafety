@@ -37,7 +37,7 @@ export function GatePage() {
   const [pass, setPass] = useState<string | null>(store.get(passKey(token)))
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [f, setF] = useState({ cardType: 'Blue: Skilled', cardNo: '', expiry: '', name: '', company: '', trade: '', mobile: '', health: [false, false, false], rams: '', ramsOk: false, sig: '' })
+  const [f, setF] = useState({ cardType: 'Blue: Skilled', cardNo: '', expiry: '', name: '', company: '', trade: '', mobile: '', health: [false, false, false], rams: '', ramsOk: false, sig: '', zone: '' })
   const [inducted, setInducted] = useState(false)
   const [q, setQ] = useState(0), [picked, setPicked] = useState<number | null>(null), [why, setWhy] = useState(''), [right, setRight] = useState(false)
   const [answers, setAnswers] = useState<Record<string, number>>({})
@@ -80,7 +80,7 @@ export function GatePage() {
     setBusy(true); setErr('')
     const r = await rpc<GatePass>('gate_sign_in', {
       p_token: token, p_name: f.name, p_company: f.company, p_trade: f.trade, p_mobile: f.mobile, p_card_type: f.cardType, p_card_no: f.cardNo,
-      p_card_expiry: f.expiry, p_answers: answers, p_health: live ? f.health.every(Boolean) : false, p_rams_ref: f.rams || null, p_signature: f.sig,
+      p_card_expiry: f.expiry, p_answers: answers, p_health: live ? f.health.every(Boolean) : false, p_rams_ref: f.rams || null, p_signature: f.sig, p_zone: f.zone || null,
     }).catch(() => ({ error: 'failed' }) as GatePass)
     setBusy(false)
     if (r.error) { setErr(msg(r.error)); if (r.error === 'induction-incomplete') { setQ(0); setPicked(null); setRight(false); setAnswers({}); setStep('quiz') } return }
@@ -122,11 +122,13 @@ export function GatePage() {
         <div className="field"><label htmlFor="g-name">Full name, as on your card</label><input id="g-name" autoComplete="name" value={f.name} onChange={e => set('name', e.target.value)} /></div>
         <div className="field"><label htmlFor="g-co">Company</label><input id="g-co" autoComplete="organization" value={f.company} onChange={e => set('company', e.target.value)} /></div>
         <div className="field"><label htmlFor="g-trade">Trade</label><input id="g-trade" list="g-trades" value={f.trade} onChange={e => set('trade', e.target.value)} /><datalist id="g-trades">{trades.map(t => <option key={t} value={t} />)}</datalist></div>
+        {info.zones.length > 0 && <div className="field"><label htmlFor="g-zone">Where are you working today?</label><select id="g-zone" value={f.zone} onChange={e => set('zone', e.target.value)}><option value="">Choose your area</option>{info.zones.map(z => <option key={z.id} value={z.id}>{z.name}</option>)}</select></div>}
         <div className="field"><label htmlFor="g-mob">Mobile, for emergency and site alerts</label><input id="g-mob" type="tel" autoComplete="tel" value={f.mobile} onChange={e => set('mobile', e.target.value)} /></div>
         {error}
         <button className="btn pri big" disabled={busy} onClick={() => {
           if (f.name.trim().split(/\s+/).length < 2) return setErr(msg('name-required'))
           if (f.company.trim().length < 2 || f.trade.trim().length < 2) return setErr('Enter your company and trade.')
+          if (info.zones.length > 0 && !f.zone) return setErr('Choose the area you are working in, so you are counted there in an emergency.')
           if (!f.rams) set('rams', info.rams.find(r => r.trade.toLowerCase() === f.trade.trim().toLowerCase())?.ref ?? '')
           next()
         }}>{flow[idx + 1] ? 'Continue' : 'Sign in'}</button>

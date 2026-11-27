@@ -16,7 +16,7 @@ export function Settings() {
   const [qr, setQr] = useState<Site | null>(null)
   return (
     <>
-      <div className="head"><div><h1>Settings</h1><p>Sites and their gate QR codes, who signs each step of a permit, and who is on the team.</p></div>
+      <div className="head"><div><h1>Settings</h1></div>
         {can.manage && <button className="btn pri" onClick={() => setEdit('new')}>Add a site</button>}</div>
       <div className="card">
         <div className="card-h"><h2>Sites</h2></div>

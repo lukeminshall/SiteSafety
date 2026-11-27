@@ -7,8 +7,10 @@ export interface OrgSummary { id: string; name: string; role: Role }
 export interface Site {
   id: string; org_id: string; name: string; short_name: string; kind: SiteKind; summary: string | null
   manager_name: string | null; phase: string | null; progress: number; colour: string; gate_token: string; active: boolean
+  plan_w: number; plan_h: number
 }
-export interface Zone { id: string; site_id: string; name: string }
+export type ZoneKind = 'room' | 'clinical' | 'mri' | 'plant' | 'external' | 'route'
+export interface Zone { id: string; site_id: string; name: string; x: number | null; y: number | null; w: number | null; h: number | null; kind: ZoneKind }
 export interface Approver { id: string; site_id: string; role: string; user_id: string; display_name: string; email: string | null }
 export interface Member { org_id: string; user_id: string; name: string; email: string | null; role: Role }
 export interface Invite { code: string; role: Role; label: string | null; expires_at: string }
@@ -21,7 +23,7 @@ export interface Permit {
 }
 export interface PermitApproval { id: string; permit_id: string; site_id: string; step: number; role: string; signed_by: string | null; signed_by_name: string | null; signed_at: string | null }
 export interface Worker { id: string; name: string; company: string; trade: string; mobile: string | null; card_type: string; card_no: string; card_expiry: string }
-export interface Attendance { id: string; site_id: string; worker_id: string; signed_in_at: string; signed_out_at: string | null }
+export interface Attendance { id: string; site_id: string; worker_id: string; signed_in_at: string; signed_out_at: string | null; zone_id: string | null }
 export interface Induction { worker_id: string; site_id: string; at: string }
 export interface InspectionTemplate { id: string; key: string; name: string; basis: string | null; every_days: number; site_kinds: SiteKind[]; items: string[] }
 export interface InspectionResult { item: string; r: 'pass' | 'fail' | 'na'; note: string }
@@ -29,7 +31,7 @@ export interface Inspection { id: string; site_id: string; ref: string; template
 export type IncidentType = 'Near miss' | 'Injury' | 'Dangerous occurrence' | 'Infection control breach' | 'MRI safety' | 'Unsafe condition' | 'Positive observation'
 export interface Incident {
   id: string; site_id: string; ref: string; type: IncidentType; description: string; riddor: boolean; riddor_reason: string | null
-  notify: string | null; status: 'Open' | 'Investigating' | 'Closed'; reported_by_name: string; at: string
+  notify: string | null; status: 'Open' | 'Investigating' | 'Closed'; reported_by_name: string; at: string; zone: string | null
 }
 export interface IncidentWeek { site_id: string; week: string; obs: number; inc: number }
 export interface Action { id: string; site_id: string; ref: string; title: string; source_ref: string | null; owner_name: string; due_at: string; status: 'open' | 'done'; done_at: string | null; done_by_name: string | null }
@@ -56,6 +58,7 @@ export interface GateInfo {
   org: string
   rules: string[]
   questions: { id: string; question: string; options: string[] }[]
+  zones: { id: string; name: string }[]
   rams: { ref: string; title: string; trade: string; revision: string }[]
 }
 export interface GatePass { error?: string; pass_code: string; signed_in_at: string; name: string; company: string; trade: string; site: string; inducted_before: boolean; card_days_left: number }

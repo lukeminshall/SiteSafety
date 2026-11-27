@@ -16,7 +16,7 @@ export function Talks() {
   const title = (id: string) => snap.talks.find(t => t.id === id)?.title
   return (
     <>
-      <div className="head"><div><h1>Toolbox talks</h1><p>Deliver a talk, tick who attended from the live register, and every name gets a dated record.</p></div></div>
+      <div className="head"><div><h1>Toolbox talks</h1></div></div>
       <div className="grid split">
         <div className="card">
           <div className="card-h"><h2>Delivered, last 60 days</h2></div>
@@ -69,7 +69,7 @@ export function Workforce() {
   return (
     <>
       <div className="head">
-        <div><h1>Workforce</h1><p>The live site register for the fire roll call, CSCS card status, and hours worked, so fatigue limits are seen before they are passed. Limits: {FATIGUE.weekHours} hours in 7 days and {FATIGUE.shiftHours} hours in a shift.</p></div>
+        <div><h1>Workforce</h1></div>
         <button className="btn" onClick={() => setRoll(true)}>Fire roll call</button>
       </div>
       <div className="tiles">
@@ -81,13 +81,13 @@ export function Workforce() {
       <div className="card">
         <div className="card-h"><h2>Register</h2><input className="search" aria-label="Search workers" placeholder="Search name, company or trade" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="tablewrap"><table>
-          <thead><tr><th>Name</th><th>Site</th><th>CSCS card</th><th>Hours, last 7 days</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Name</th><th>Site and zone</th><th>CSCS card</th><th>Hours, last 7 days</th><th>Status</th><th /></tr></thead>
           <tbody>{rows.map(({ w, visit, open, h }) => {
             const c = cardTone(w), f = fatigue(h), k = dayDiff(w.card_expiry)
             return (
               <tr key={w.id}>
                 <td><b>{w.name}</b><br /><span className="muted small">{w.trade}, {w.company}</span></td>
-                <td><SiteTag site={site(visit!.site_id)} /></td>
+                <td><SiteTag site={site(visit!.site_id)} />{open?.zone_id && <span className="muted small">{snap.zones.find(z => z.id === open.zone_id)?.name}</span>}</td>
                 <td><Pill tone={c}>{c === 'bad' ? 'Expired' : c === 'warn' ? `Expires in ${k} day${k === 1 ? '' : 's'}` : 'Valid'}</Pill><br /><span className="muted mono" style={{ fontSize: 12 }}>{w.card_type.split(':')[0]} {w.card_no}, to {fullDate(w.card_expiry)}</span></td>
                 <td><div className="hours"><div className="hbar"><span style={{ width: `${Math.min(100, (h.total / 72) * 100)}%`, background: `var(--${f})` }} /></div><span className="num">{h.total} h</span>{f === 'bad' && <Pill tone="bad">{h.longest > FATIGUE.shiftHours ? `Shift ${h.longest} h` : `Over ${FATIGUE.weekHours} h`}</Pill>}</div></td>
                 <td>{open ? <Pill tone="ok">On site since {dayDiff(open.signed_in_at) === 0 ? tm(open.signed_in_at) : dayLabel(open.signed_in_at)}</Pill> : <Pill tone="mute">Off site</Pill>}</td>
@@ -101,7 +101,7 @@ export function Workforce() {
         </table></div>
         {!rows.length && <Empty>Nobody yet. Workers appear here when they first sign in at the gate.</Empty>}
       </div>
-      {roll && <RollCall names={on.map(r => ({ id: r.w.id, name: r.w.name, sub: `${r.w.company}, ${site(r.open!.site_id)?.short_name}` }))} onClose={() => setRoll(false)} />}
+      {roll && <RollCall names={on.map(r => ({ id: r.w.id, name: r.w.name, sub: `${r.w.company}, ${site(r.open!.site_id)?.short_name}${r.open!.zone_id ? ', ' + (snap.zones.find(z => z.id === r.open!.zone_id)?.name ?? '') : ''}` }))} onClose={() => setRoll(false)} />}
     </>
   )
 }
@@ -129,7 +129,7 @@ export function Actions() {
   return (
     <>
       <div className="head">
-        <div><h1>Actions</h1><p>Every failed inspection item and every incident becomes an action with one owner and a date. Nothing closes without someone saying it is done.</p></div>
+        <div><h1>Actions</h1></div>
         {can.write && <button className="btn pri" onClick={() => setAdding(true)}>Add an action</button>}
       </div>
       <div className="card"><div className="tablewrap"><table>

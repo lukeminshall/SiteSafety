@@ -2,6 +2,7 @@
 
 Health and safety for construction work on healthcare sites: new builds, refurbishments beside occupied wards, and MRI installs inside working clinics.
 
+- **Live site plan:** the home screen is a drawing of each site. Zones show live permits, permits waiting for sign-off, who is working there and open reports. Select a zone to see everything happening in it and act on it. Workers choose their zone at the gate, so the plan and the fire roll call show where people are.
 - **Gate sign-in:** workers scan a QR at the gate. No app, no account. First visit: CSCS card check, site induction with a short test, a health declaration on live clinical sites, and RAMS sign-off. Returning workers are in within seconds. Their phone becomes their site pass, and they can report hazards from it.
 - **Permits to work:** hot work, working at height, electrical isolation, live clinical area access, MRI Zone 4 access and medical gas isolation. Each has controls that must be ticked and an approval chain. On live clinical sites the client's people sign too (IPC, estates, MR safety expert, AP (MGPS)), and they see only permits on their sites.
 - **Inspections:** scaffold, weekly safety, infection control hoarding, fire safety in occupied buildings and MRI zone checks, at the frequency each requires. A failed item creates an action.

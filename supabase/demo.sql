@@ -20,6 +20,27 @@ begin
     'Tom Ellery', 'Magnet delivery and ramp-up week', 78, '#9C6206',
     array['MRI scan room','Control room','Equipment room','Delivery route and car park']);
 
+  -- Site plans, on a 100 by 60 drawing grid
+  perform public.demo_plan(ldc, '[
+    {"name":"Ground floor MRI suite","x":3,"y":4,"w":30,"h":28,"kind":"mri"},
+    {"name":"Ground floor CT","x":33,"y":4,"w":21,"h":28,"kind":"room"},
+    {"name":"Main switch room","x":54,"y":4,"w":15,"h":12,"kind":"plant"},
+    {"name":"First floor plant","x":54,"y":16,"w":15,"h":16,"kind":"plant"},
+    {"name":"Roof plant deck","x":72,"y":4,"w":25,"h":28,"kind":"plant"},
+    {"name":"External works","x":3,"y":37,"w":94,"h":19,"kind":"external"}]');
+  perform public.demo_plan(ngh, '[
+    {"name":"Ward 7 enclosure","x":3,"y":4,"w":58,"h":30,"kind":"room"},
+    {"name":"Ward 6 corridor ceiling void","x":3,"y":36,"w":58,"h":7,"kind":"route"},
+    {"name":"Ward 6 (occupied)","x":3,"y":45,"w":58,"h":11,"kind":"clinical"},
+    {"name":"Plant room B","x":65,"y":4,"w":32,"h":16,"kind":"plant"},
+    {"name":"Debris route and lift 3","x":65,"y":24,"w":32,"h":32,"kind":"route"}]');
+  perform public.demo_plan(rcc, '[
+    {"name":"Waiting area (occupied)","x":3,"y":4,"w":28,"h":32,"kind":"clinical"},
+    {"name":"MRI scan room","x":33,"y":4,"w":32,"h":32,"kind":"mri"},
+    {"name":"Control room","x":67,"y":4,"w":30,"h":15,"kind":"room"},
+    {"name":"Equipment room","x":67,"y":21,"w":30,"h":15,"kind":"plant"},
+    {"name":"Delivery route and car park","x":3,"y":40,"w":94,"h":16,"kind":"external"}]');
+
   -- The demo user signs every role on every site, so the whole chain can be tried.
   insert into public.approvers (org_id, site_id, role, user_id, display_name)
   select p_org, s, r, p_user, n from (values
@@ -31,21 +52,21 @@ begin
 
   -- Workers: site, name, company, trade, card, expiry offset (days), on site now, hours per day for the last 6 days
   for w in select * from (values
-    (ldc,'Dan Whitaker','Calder Build','Site manager','Black: Manager',540,true,array[10,10,10,10,9,0]),
-    (ldc,'Kieran Booth','Pennine Scaffolding','Scaffolder','Blue: Skilled',86,true,array[9,9,9,9,8,5]),
-    (ldc,'Marek Nowak','Apex Dryline','Dryliner','Blue: Skilled',6,true,array[10,10,11,10,10,6]),
-    (ldc,'Lewis Hart','Harrow Electrical','Electrician','Gold: Supervisor',258,true,array[11,12,12,11,12,6]),
-    (ldc,'Sam Okafor','Northern M&E','Pipefitter','Blue: Skilled',17,true,array[9,9,8,9,9,0]),
-    (ldc,'Joe Fielding','Calder Build','Labourer','Green: Labourer',-7,false,array[8,8,8,8,8,0]),
-    (ngh,'Priya Shah','Calder Build','Site manager','Black: Manager',790,true,array[10,10,10,10,9,0]),
-    (ngh,'Gemma Lyons','Apex Dryline','Ceiling fixer','Blue: Skilled',183,true,array[9,9,9,9,9,0]),
-    (ngh,'Adrian Popescu','Harrow Electrical','Electrician','Blue: Skilled',318,true,array[9,10,9,9,9,0]),
-    (ngh,'Ruth Kemp','CleanRoute Services','Labourer','Green: Labourer',225,true,array[7,7,7,7,7,0]),
-    (rcc,'Tom Ellery','Calder Build','Site manager','Black: Manager',661,true,array[11,11,12,11,11,0]),
-    (rcc,'Callum Reid','MagTech Install Services','MRI engineer','Gold: Supervisor',130,true,array[12,13,12,12,11,8]),
-    (rcc,'Hannah Moss','Shieldwell RF','RF shielding installer','Blue: Skilled',52,true,array[10,10,10,10,10,0]),
-    (rcc,'Owen Price','Northern M&E','HVAC engineer','Blue: Skilled',25,false,array[9,9,9,9,0,0])
-  ) v(site, name, company, trade, card, exp, onsite, hrs) loop
+    (ldc,'Dan Whitaker','Calder Build','Site manager','Black: Manager',540,true,array[10,10,10,10,9,0],'Ground floor CT'),
+    (ldc,'Kieran Booth','Pennine Scaffolding','Scaffolder','Blue: Skilled',86,true,array[9,9,9,9,8,5],'Roof plant deck'),
+    (ldc,'Marek Nowak','Apex Dryline','Dryliner','Blue: Skilled',6,true,array[10,10,11,10,10,6],'Ground floor MRI suite'),
+    (ldc,'Lewis Hart','Harrow Electrical','Electrician','Gold: Supervisor',258,true,array[11,12,12,11,12,6],'Main switch room'),
+    (ldc,'Sam Okafor','Northern M&E','Pipefitter','Blue: Skilled',17,true,array[9,9,8,9,9,0],'First floor plant'),
+    (ldc,'Joe Fielding','Calder Build','Labourer','Green: Labourer',-7,false,array[8,8,8,8,8,0],'External works'),
+    (ngh,'Priya Shah','Calder Build','Site manager','Black: Manager',790,true,array[10,10,10,10,9,0],'Ward 7 enclosure'),
+    (ngh,'Gemma Lyons','Apex Dryline','Ceiling fixer','Blue: Skilled',183,true,array[9,9,9,9,9,0],'Ward 7 enclosure'),
+    (ngh,'Adrian Popescu','Harrow Electrical','Electrician','Blue: Skilled',318,true,array[9,10,9,9,9,0],'Ward 6 corridor ceiling void'),
+    (ngh,'Ruth Kemp','CleanRoute Services','Labourer','Green: Labourer',225,true,array[7,7,7,7,7,0],'Debris route and lift 3'),
+    (rcc,'Tom Ellery','Calder Build','Site manager','Black: Manager',661,true,array[11,11,12,11,11,0],'Control room'),
+    (rcc,'Callum Reid','MagTech Install Services','MRI engineer','Gold: Supervisor',130,true,array[12,13,12,12,11,8],'MRI scan room'),
+    (rcc,'Hannah Moss','Shieldwell RF','RF shielding installer','Blue: Skilled',52,true,array[10,10,10,10,10,0],'MRI scan room'),
+    (rcc,'Owen Price','Northern M&E','HVAC engineer','Blue: Skilled',25,false,array[9,9,9,9,0,0],'Equipment room')
+  ) v(site, name, company, trade, card, exp, onsite, hrs, zone) loop
     insert into public.workers (org_id, name, company, trade, card_type, card_no, card_expiry, mobile)
     values (p_org, w.name, w.company, w.trade, w.card, (10000000 + floor(random() * 89999999))::bigint::text, current_date + w.exp, null)
     returning id into wid;
@@ -61,8 +82,9 @@ begin
       end if;
     end loop;
     if w.onsite then
-      insert into public.attendance (org_id, site_id, worker_id, signed_in_at)
-      values (p_org, w.site, wid, now() - interval '90 minutes' - make_interval(mins => (random() * 240)::int));
+      insert into public.attendance (org_id, site_id, worker_id, signed_in_at, zone_id)
+      values (p_org, w.site, wid, now() - interval '90 minutes' - make_interval(mins => (random() * 240)::int),
+              (select id from public.zones where site_id = w.site and name = w.zone));
     end if;
   end loop;
 
@@ -96,6 +118,8 @@ begin
   perform public.demo_incident(p_org, ngh, 'Unsafe condition', 'Trailing lead across the debris route by lift 3.', 'Priya Shah', 12, 'Closed', null);
   perform public.demo_incident(p_org, rcc, 'Positive observation', 'Shieldwell team reconciled the tool register without prompting and found a missing driver before entry.', 'Tom Ellery', 2, 'Closed', null);
   perform public.demo_incident(p_org, ldc, 'Positive observation', 'Harrow Electrical set up a clear exclusion zone and signage before lifting the switchboard.', 'Dan Whitaker', 6, 'Closed', null);
+  update public.incidents set zone = 'MRI scan room' where org_id = p_org and site_id = rcc and type = 'MRI safety';
+  update public.incidents set zone = 'Ward 7 enclosure' where org_id = p_org and site_id = ngh and type = 'Infection control breach';
   for d in 14..80 by 3 loop
     perform public.demo_incident(p_org, (array[ldc, ngh, rcc])[1 + d % 3],
       (array['Positive observation','Positive observation','Unsafe condition','Positive observation','Near miss'])[1 + d % 5],
@@ -131,6 +155,17 @@ begin
   (p_org, rcc, now() - interval '2 hours', 'Hot work permit issued to Hannah Moss'),
   (p_org, ngh, now() - interval '40 minutes', 'Live clinical area access approved by Priya Shah. Waiting for Trust IPC'),
   (p_org, rcc, now() - interval '12 minutes', 'MRI zone screening log: 6 people and 41 tools checked in');
+end $$;
+
+create or replace function public.demo_plan(p_site uuid, p_zones jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare z jsonb; o uuid := public.site_org(p_site);
+begin
+  for z in select * from jsonb_array_elements(p_zones) loop
+    insert into public.zones (org_id, site_id, name, x, y, w, h, kind)
+    values (o, p_site, z->>'name', (z->>'x')::numeric, (z->>'y')::numeric, (z->>'w')::numeric, (z->>'h')::numeric, z->>'kind')
+    on conflict (site_id, name) do update set x = excluded.x, y = excluded.y, w = excluded.w, h = excluded.h, kind = excluded.kind;
+  end loop;
 end $$;
 
 create or replace function public.upsert_site_raw(p_org uuid, p_name text, p_short text, p_kind text, p_summary text,

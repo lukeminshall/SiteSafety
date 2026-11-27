@@ -17,7 +17,7 @@ export function Incidents() {
   return (
     <>
       <div className="head">
-        <div><h1>Incidents and observations</h1><p>Anyone on site can report from their phone in under a minute, using their gate pass. The system flags RIDDOR, alerts the client when patients could be affected, and turns each report into an action.</p></div>
+        <div><h1>Incidents and observations</h1></div>
         {can.write && <button className="btn pri" onClick={() => setCreating(true)}>Report something</button>}
       </div>
       <div className="tiles">
@@ -32,7 +32,7 @@ export function Incidents() {
           <tr key={i.id}>
             <td className="mono">{i.ref}</td>
             <td><Pill tone={tone(i.type)}>{i.type}</Pill>{i.riddor && <><br /><Pill tone="bad">RIDDOR</Pill></>}</td>
-            <td style={{ minWidth: 280 }}>{i.description}{(i.riddor_reason || i.notify) && <><br /><span className="muted small">{[i.riddor_reason, i.notify].filter(Boolean).join('. ')}</span></>}</td>
+            <td style={{ minWidth: 280 }}>{i.zone && <b className="zonelabel">{i.zone}</b>}{i.description}{(i.riddor_reason || i.notify) && <><br /><span className="muted small">{[i.riddor_reason, i.notify].filter(Boolean).join('. ')}</span></>}</td>
             <td><SiteTag site={site(i.site_id)} /></td>
             <td className="num" style={{ whiteSpace: 'nowrap' }}>{when(i.at)}<br /><span className="muted small">{i.reported_by_name}</span></td>
             <td>{i.status === 'Closed' ? <Pill tone="mute">Closed</Pill> : can.manage
@@ -47,23 +47,26 @@ export function Incidents() {
   )
 }
 
-function Report({ onClose }: { onClose: () => void }) {
-  const { snap, siteId, run } = useOrg()
+export function Report({ onClose, siteId: presetSite, zone: presetZone }: { onClose: () => void; siteId?: string; zone?: string }) {
+  const { snap, siteId: scope, run } = useOrg()
+  const siteId = presetSite ?? scope
   const sites = snap.sites.filter(s => s.active)
   const [s, setS] = useState(siteId !== 'all' ? siteId : sites[0]?.id ?? '')
   const [type, setType] = useState<IncidentType>('Near miss')
   const [desc, setDesc] = useState('')
+  const [zone, setZone] = useState(presetZone ?? '')
   const [spec, setSpec] = useState(false), [over7, setOver7] = useState(false)
   const [busy, setBusy] = useState(false)
   const save = async () => {
     setBusy(true)
-    const ref = await run<string>('report_incident', { p_site: s, p_type: type, p_description: desc, p_specified: spec, p_over7: over7 }, 'Report submitted')
+    const ref = await run<string>('report_incident', { p_site: s, p_type: type, p_description: desc, p_specified: spec, p_over7: over7, p_zone: zone || null }, 'Report submitted')
     setBusy(false); if (ref) onClose()
   }
   return (
     <Modal title="Report something" onClose={onClose}>
       <div className="fgrid">
         <Field id="ni-site" label="Site"><select id="ni-site" value={s} onChange={e => setS(e.target.value)}>{sites.map(x => <option key={x.id} value={x.id}>{x.short_name}</option>)}</select></Field>
+        <Field id="ni-zone" label="Where"><select id="ni-zone" value={zone} onChange={e => setZone(e.target.value)}><option value="">Not in a particular zone</option>{snap.zones.filter(z => z.site_id === s).map(z => <option key={z.id}>{z.name}</option>)}</select></Field>
         <Field id="ni-type" label="What kind of report"><select id="ni-type" value={type} onChange={e => setType(e.target.value as IncidentType)}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
       </div>
       <Field id="ni-desc" label="What happened or what did you see?"><textarea id="ni-desc" value={desc} onChange={e => setDesc(e.target.value)} placeholder="Where, what, and what you did about it" /></Field>

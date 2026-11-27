@@ -20,7 +20,7 @@ export function Permits() {
   return (
     <>
       <div className="head">
-        <div><h1>Permits to work</h1><p>Each permit carries its own approval chain. On live clinical sites the client's people sign too: infection prevention, estates, the MR safety expert or the medical gas authorised person.</p></div>
+        <div><h1>Permits to work</h1></div>
         {can.write && <button className="btn pri" onClick={() => setCreating(true)}>Request a permit</button>}
       </div>
       <div className="board">
@@ -53,7 +53,7 @@ export function Permits() {
   )
 }
 
-function PermitModal({ permit: p, onClose }: { permit?: Permit; onClose: () => void }) {
+export function PermitModal({ permit: p, onClose }: { permit?: Permit; onClose: () => void }) {
   const { snap, run, site, can } = useOrg()
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -126,14 +126,15 @@ function PermitModal({ permit: p, onClose }: { permit?: Permit; onClose: () => v
   )
 }
 
-function NewPermit({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
-  const { snap, siteId, run } = useOrg()
+export function NewPermit({ onClose, onCreated, siteId: presetSite, zone: presetZone }: { onClose: () => void; onCreated: (id: string) => void; siteId?: string; zone?: string }) {
+  const { snap, siteId: scope, run } = useOrg()
+  const siteId = presetSite ?? scope
   const sites = snap.sites.filter(s => s.active)
   const [s, setS] = useState(siteId !== 'all' ? siteId : sites[0]?.id ?? '')
   const types = snap.permit_types.filter(t => t.active)
   const [ty, setTy] = useState(types[0]?.id ?? '')
   const zones = snap.zones.filter(z => z.site_id === s)
-  const [zone, setZone] = useState('')
+  const [zone, setZone] = useState(presetZone ?? '')
   const onSite = useMemo(() => snap.workers.filter(w => snap.attendance.some(a => a.worker_id === w.id && a.site_id === s && !a.signed_out_at)), [snap, s])
   const [holder, setHolder] = useState('')
   const [desc, setDesc] = useState('')

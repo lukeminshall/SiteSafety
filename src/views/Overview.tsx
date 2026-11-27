@@ -1,121 +1,198 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
-import { actionOverdue, alerts, dayDiff, dueList, fullDate, stage, tm } from '@/lib/derive'
+import { actionOverdue, alerts, dayDiff, dayLabel, minsTo, nextStep, stage, tm, when } from '@/lib/derive'
+import type { Site } from '@/lib/types'
 import { Empty, Pill } from '@/ui'
+import { NewPermit, PermitModal } from './Permits'
+import { Report } from './Incidents'
+import { CODE, PlanKey, SitePlan, zoneStates } from './SitePlan'
+
+export const KIND = { build: 'New build', live: 'Live clinical', both: 'Build in a live setting' } as const
 
 export function Overview() {
-  const { snap, inScope, siteId, site } = useOrg()
-  const scopeName = siteId === 'all' ? 'All sites' : site(siteId)?.name
-  const onSite = snap.attendance.filter(a => !a.signed_out_at && inScope(a.site_id)).length
-  const live = snap.permits.filter(p => inScope(p.site_id) && p.status === 'live').length
-  const awaiting = snap.permits.filter(p => inScope(p.site_id) && stage(p, snap.permit_approvals) === 'awaiting').length
-  const open = snap.actions.filter(a => inScope(a.site_id) && a.status === 'open')
-  const overdue = open.filter(actionOverdue).length
-  const inc30 = snap.incidents.filter(i => inScope(i.site_id) && i.type !== 'Positive observation' && dayDiff(i.at) >= -30).length
-  const insDue = dueList(snap).filter(x => inScope(x.site.id) && x.state !== 'ok').length
-  const list = alerts(snap, inScope)
-  const sites = snap.sites.filter(s => s.active && inScope(s.id))
-  const many = siteId === 'all' && sites.length > 1
+  const { snap, siteId, site } = useOrg()
+  const sites = snap.sites.filter(s => s.active)
+  if (!sites.length) return (
+    <div className="card blank"><h1>Set up your first site</h1><p className="muted">Add a site to get its plan, gate QR code, permits and inspections.</p><Link className="btn pri" to="/settings">Add a site</Link></div>
+  )
+  if (siteId === 'all' && sites.length > 1) return <AllSites sites={sites} />
+  const current = siteId === 'all' ? sites[0] : site(siteId) ?? sites[0]
+  // Keyed by site, so a zone picked on one site never carries over to another.
+  return <SiteBoard key={current.id} site={current} />
+}
+
+// ---------- One site: the plan is the page ----------
+function SiteBoard({ site }: { site: Site }) {
+  const { snap, can } = useOrg()
+  const [zoneId, setZoneId] = useState<string | null>(null)
+  const [permit, setPermit] = useState<string | null>(null)
+  const [raise, setRaise] = useState<string | null | false>(false)
+  const [report, setReport] = useState<string | null | false>(false)
+  const here = (sid: string) => sid === site.id
+  const onSite = snap.attendance.filter(a => !a.signed_out_at && here(a.site_id)).length
+  const live = snap.permits.filter(p => here(p.site_id) && p.status === 'live').length
+  const toSign = snap.permits.filter(p => here(p.site_id) && stage(p, snap.permit_approvals) === 'awaiting').length
+  const overdue = snap.actions.filter(a => here(a.site_id) && actionOverdue(a)).length
+  const zone = snap.zones.find(z => z.id === zoneId)
 
   return (
     <>
-      <div className="head">
-        <div><p className="mono">{fullDate(new Date())} · Site safety board</p><h1>{scopeName}</h1><p>Who is on site, what is live, and what needs someone's attention before the end of the shift.</p></div>
-        <div className="row"><Link className="btn" to="/incidents?new=1">Report something</Link><Link className="btn pri" to="/permits?new=1">Request a permit</Link></div>
-      </div>
-
-      <div className="tiles">
-        <Tile v={onSite} l="People on site now" />
-        <Tile v={live} l="Live permits" />
-        <Tile v={awaiting} l="Permits awaiting sign-off" tone={awaiting ? 'warn' : undefined} />
-        <Tile v={insDue} l="Inspections due or overdue" tone={insDue ? 'warn' : 'ok'} />
-        <Tile v={open.length} l={`Open actions${overdue ? `, ${overdue} overdue` : ''}`} tone={overdue ? 'bad' : undefined} />
-        <Tile v={inc30} l="Incidents, last 30 days" />
-      </div>
-
-      <div className="grid split">
-        <div className="card">
-          <div className="card-h"><h2>Needs attention</h2><span className="muted small">{list.length} item{list.length === 1 ? '' : 's'}</span></div>
-          <div className="alerts">
-            {list.length ? list.slice(0, 25).map((a, i) => (
-              <div className="alert" key={i}>
-                <span className="bar" style={{ background: `var(--${a.tone})` }} />
-                <div><div className="t">{a.title}</div><div className="s">{a.detail}</div></div>
-                <Link className="btn sm" to={'/' + a.to}>Open</Link>
-              </div>
-            )) : <Empty>Nothing needs attention. Good shift so far.</Empty>}
-          </div>
+      <header className="board-head">
+        <div>
+          <p className="kicker">{dayLabel(new Date())} · {KIND[site.kind]}</p>
+          <h1>{site.name}</h1>
+          <p className="meta">{site.phase}{site.manager_name ? <> · Site manager {site.manager_name}</> : null}</p>
         </div>
-        <div className="card">
-          <div className="card-h"><h2>Live on site</h2><span className="muted small">Updates every 30 seconds</span></div>
-          <div className="feed">
-            {snap.events.filter(e => !e.site_id || inScope(e.site_id)).slice(0, 20).map(e => (
-              <div key={e.id}><time>{dayDiff(e.at) === 0 ? tm(e.at) : `${new Date(e.at).getDate()}/${new Date(e.at).getMonth() + 1}`}</time>
-                <span>{many && e.site_id ? <b>{site(e.site_id)?.short_name} </b> : null}{e.text}</span></div>
-            ))}
-          </div>
-        </div>
+        <dl className="stats">
+          <div><dt>On site</dt><dd className="num">{onSite}</dd></div>
+          <div><dt>Live permits</dt><dd className="num">{live}</dd></div>
+          <div className={toSign ? 'warn' : ''}><dt>To sign</dt><dd className="num">{toSign}</dd></div>
+          <div className={overdue ? 'bad' : ''}><dt>Overdue actions</dt><dd className="num">{overdue}</dd></div>
+        </dl>
+      </header>
+
+      <div className="board-main">
+        <section className="plan-wrap" aria-label="Site plan">
+          <SitePlan site={site} selected={zoneId} onSelect={setZoneId} />
+          <PlanKey />
+        </section>
+        <aside className="inspector">
+          {zone ? (
+            <ZonePanel siteId={site.id} zoneId={zone.id} onClose={() => setZoneId(null)} onPermit={setPermit}
+              onRaise={can.write ? () => setRaise(zone.name) : undefined} onReport={can.write ? () => setReport(zone.name) : undefined} />
+          ) : (
+            <NeedsYou siteId={site.id} onPermit={setPermit} />
+          )}
+        </aside>
       </div>
 
-      <Trend />
+      <section className="today">
+        <h2>Today on site</h2>
+        <ol className="timeline">
+          {snap.events.filter(e => e.site_id === site.id).slice(0, 12).map(e => (
+            <li key={e.id}><time className="num">{dayDiff(e.at) === 0 ? tm(e.at) : dayLabel(e.at)}</time><span>{e.text}</span></li>
+          ))}
+        </ol>
+      </section>
 
-      {sites.length === 0
-        ? <div className="card"><h2>Set up your first site</h2><p className="muted" style={{ margin: '6px 0 12px' }}>Add a site to get its gate QR code, permits and inspections.</p><Link className="btn pri" to="/settings">Add a site</Link></div>
-        : <div className={`grid ${many ? 'g3' : ''}`}>{sites.map(s => {
-          const n = snap.attendance.filter(a => a.site_id === s.id && !a.signed_out_at).length
-          const pl = snap.permits.filter(p => p.site_id === s.id && p.status === 'live').length
-          const a = snap.actions.filter(x => x.site_id === s.id && x.status === 'open').length
-          return (
-            <div className="card sitecard" key={s.id} style={{ ['--site' as string]: s.colour }}>
-              <div className="row" style={{ justifyContent: 'space-between' }}><h3>{s.name}</h3><Pill tone={s.kind === 'build' ? 'info' : s.kind === 'live' ? 'ok' : 'warn'}>{KIND[s.kind]}</Pill></div>
-              {s.summary && <p className="muted small">{s.summary}</p>}
-              <div><div className="row small" style={{ justifyContent: 'space-between' }}><span>{s.phase}</span><span className="num">{s.progress}%</span></div><div className="progress"><span style={{ width: `${s.progress}%` }} /></div></div>
-              <div className="kv"><div><b>{n}</b><span>On site</span></div><div><b>{pl}</b><span>Live permits</span></div><div><b>{a}</b><span>Open actions</span></div></div>
-              {s.manager_name && <p className="muted small">Site manager: {s.manager_name}</p>}
-            </div>
-          )
-        })}</div>}
+      {permit && <PermitModal permit={snap.permits.find(p => p.id === permit)} onClose={() => setPermit(null)} />}
+      {raise !== false && <NewPermit siteId={site.id} zone={raise ?? undefined} onClose={() => setRaise(false)} onCreated={id => { setRaise(false); setPermit(id) }} />}
+      {report !== false && <Report siteId={site.id} zone={report ?? undefined} onClose={() => setReport(false)} />}
     </>
   )
 }
 
-export const KIND = { build: 'New build', live: 'Live clinical', both: 'Build in a live setting' } as const
+function ZonePanel({ siteId, zoneId, onClose, onPermit, onRaise, onReport }: { siteId: string; zoneId: string; onClose: () => void; onPermit: (id: string) => void; onRaise?: () => void; onReport?: () => void }) {
+  const { snap } = useOrg()
+  const st = zoneStates(siteId)(snap).find(z => z.zone.id === zoneId)
+  if (!st) return null
+  const { zone, live, pending } = st
+  const type = (id: string) => snap.permit_types.find(t => t.id === id)
+  const people = snap.attendance.filter(a => a.site_id === siteId && !a.signed_out_at && a.zone_id === zoneId)
+    .map(a => ({ a, w: snap.workers.find(w => w.id === a.worker_id) })).filter(x => x.w)
+  const reports = snap.incidents.filter(i => i.site_id === siteId && i.zone === zone.name && i.status !== 'Closed')
+  return (
+    <div className="zonepanel">
+      <div className="zp-head">
+        <div><p className="kicker">Zone</p><h2>{zone.name}</h2></div>
+        <button className="x" onClick={onClose} aria-label="Back to the site">×</button>
+      </div>
+      {zone.kind === 'clinical' && <p className="note n-ok">Occupied by patients. No work here without a live clinical area permit.</p>}
+      {zone.kind === 'mri' && <p className="note n-info">MRI Zone 4. The magnet is always on: nothing ferrous past the line.</p>}
 
-function Tile({ v, l, tone }: { v: number; l: string; tone?: 'ok' | 'warn' | 'bad' }) {
-  return <div className={`tile ${tone ?? ''}`}><div className="v">{v}</div><div className="l">{l}</div></div>
+      <h3>Permits</h3>
+      {live.length + pending.length === 0 && <Empty>No permits in this zone.</Empty>}
+      <ul className="plist">
+        {live.map(p => { const m = p.valid_to ? minsTo(p.valid_to) : 0; return (
+          <li key={p.id}><button onClick={() => onPermit(p.id)}>
+            <span className={`code ${type(p.type_id)?.key === 'hot' ? 'hot' : 'live'}`}>{CODE[type(p.type_id)?.key ?? ''] ?? 'PTW'}</span>
+            <span><b>{type(p.type_id)?.label}</b><br /><span className="muted small">{p.ref} · {p.holder_name}</span></span>
+            <span className={`until ${m <= 60 ? 'ending' : ''}`}>{m < 0 ? 'Expired' : `to ${p.valid_to ? tm(p.valid_to) : ''}`}</span>
+          </button></li>) })}
+        {pending.map(p => (
+          <li key={p.id}><button onClick={() => onPermit(p.id)}>
+            <span className="code wait">{CODE[type(p.type_id)?.key ?? ''] ?? 'PTW'}</span>
+            <span><b>{type(p.type_id)?.label}</b><br /><span className="muted small">{p.ref} · waiting for {nextStep(p, snap.permit_approvals)?.role ?? 'issue'}</span></span>
+            <span className="until">Sign</span>
+          </button></li>))}
+      </ul>
+
+      <h3>People here <span className="muted num">{people.length}</span></h3>
+      {people.length === 0 ? <Empty>Nobody signed in to this zone.</Empty> : (
+        <ul className="peoplelist">{people.map(({ a, w }) => (
+          <li key={a.id}><span className="initials">{w!.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</span><span><b>{w!.name}</b><br /><span className="muted small">{w!.trade}, {w!.company}</span></span><time className="num muted small">{tm(a.signed_in_at)}</time></li>
+        ))}</ul>
+      )}
+
+      {reports.length > 0 && <>
+        <h3>Open reports</h3>
+        <ul className="reportlist">{reports.map(i => <li key={i.id}><Pill tone={i.type === 'Injury' ? 'bad' : 'warn'}>{i.type}</Pill><p>{i.description}</p><span className="muted small">{i.ref} · {when(i.at)}</span></li>)}</ul>
+      </>}
+
+      {(onRaise || onReport) && <div className="zp-actions">
+        {onRaise && <button className="btn pri" onClick={onRaise}>Permit for this zone</button>}
+        {onReport && <button className="btn" onClick={onReport}>Report something here</button>}
+      </div>}
+    </div>
+  )
 }
 
-function Trend() {
-  const { snap, inScope } = useOrg()
-  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 77)
-  const obs = Array(12).fill(0), inc = Array(12).fill(0)
-  for (const w of snap.incident_weeks.filter(w => inScope(w.site_id))) {
-    const i = Math.round((new Date(w.week).getTime() - start.getTime()) / (7 * 864e5))
-    if (i >= 0 && i < 12) { obs[i] += w.obs; inc[i] += w.inc }
-  }
-  const max = Math.max(4, Math.ceil(Math.max(...obs, ...inc) / 4) * 4)
-  const W = 560, H = 190, L = 28, B = 22, T = 8, cw = (W - L) / 12, y = (v: number) => T + (H - T - B) * (1 - v / max)
-  const totalO = obs.reduce((a, b) => a + b, 0), totalI = inc.reduce((a, b) => a + b, 0)
+function NeedsYou({ siteId, onPermit }: { siteId: string; onPermit: (id: string) => void }) {
+  const { snap } = useOrg()
+  const list = alerts(snap, s => s === siteId)
+  const toSign = snap.permits.filter(p => p.site_id === siteId && p.status === 'pending')
   return (
-    <div className="card">
-      <div className="card-h">
-        <div><h2>Reporting culture</h2><p className="muted small">Observations, unsafe conditions and near misses raised against incidents, last 12 weeks. More reports per incident is the healthy direction.</p></div>
-        <Pill tone="ok">{totalI ? (totalO / totalI).toFixed(1) : totalO} reports per incident</Pill>
-      </div>
-      <svg className="chart" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Weekly reports and incidents">
-        {[0, 1, 2, 3, 4].map(k => { const t = (max / 4) * k; return <g key={k}><line className="gridl" x1={L} x2={W} y1={y(t)} y2={y(t)} /><text x={L - 6} y={y(t) + 4} textAnchor="end">{t}</text></g> })}
-        {obs.map((v, i) => {
-          const x = L + i * cw + cw * 0.18, bw = cw * 0.3
+    <div className="needs">
+      <p className="kicker">Before the end of the shift</p>
+      <h2>{list.length ? `${list.length} thing${list.length === 1 ? '' : 's'} need${list.length === 1 ? 's' : ''} you` : 'Nothing needs you'}</h2>
+      <p className="muted small">Select a zone on the plan to see what is happening there.</p>
+      <ul className="needlist">
+        {list.slice(0, 9).map((a, i) => {
+          const permit = a.to === 'permits' ? toSign.find(p => a.title.startsWith(p.ref)) ?? snap.permits.find(p => a.title.startsWith(p.ref)) : undefined
+          const body = <><i className={`t-${a.tone}`} /><span><b>{a.title}</b><br /><span className="muted small">{a.detail}</span></span></>
+          return <li key={i}>{permit ? <button onClick={() => onPermit(permit.id)}>{body}</button> : <Link to={'/' + a.to}>{body}</Link>}</li>
+        })}
+      </ul>
+      {list.length > 9 && <Link className="more" to="/actions">{list.length - 9} more</Link>}
+    </div>
+  )
+}
+
+// ---------- Every site at once ----------
+function AllSites({ sites }: { sites: Site[] }) {
+  const { snap, setSiteId } = useOrg()
+  const list = alerts(snap, () => true)
+  const total = snap.attendance.filter(a => !a.signed_out_at).length
+  return (
+    <>
+      <header className="board-head">
+        <div>
+          <p className="kicker">{dayLabel(new Date())} · {snap.org.name}</p>
+          <h1>All sites</h1>
+          <p className="meta">{total} people on {sites.length} sites. Choose a site to open its plan.</p>
+        </div>
+      </header>
+      <div className="sitegrid">
+        {sites.map(s => {
+          const n = snap.attendance.filter(a => a.site_id === s.id && !a.signed_out_at).length
+          const lv = snap.permits.filter(p => p.site_id === s.id && p.status === 'live').length
+          const sign = snap.permits.filter(p => p.site_id === s.id && stage(p, snap.permit_approvals) === 'awaiting').length
           return (
-            <g key={i}>
-              <rect x={x} y={y(v)} width={bw} height={y(0) - y(v)} rx="2" fill="var(--brand)"><title>{`${v} reports`}</title></rect>
-              <rect x={x + bw + 2} y={y(inc[i])} width={bw} height={y(0) - y(inc[i])} rx="2" fill="var(--accent)"><title>{`${inc[i]} incidents`}</title></rect>
-              {(i % 2 === 1 || i === 11) && <text x={L + i * cw + cw / 2} y={H - 6} textAnchor="middle">{i === 11 ? 'This wk' : `${11 - i} wks ago`}</text>}
-            </g>
+            <button key={s.id} className="sitetile" onClick={() => setSiteId(s.id)} style={{ ['--site' as string]: s.colour }}>
+              <span className="st-head"><b>{s.short_name}</b><span className="muted small">{KIND[s.kind]}</span></span>
+              <SitePlan site={s} compact />
+              <span className="st-foot"><span><b className="num">{n}</b> on site</span><span><b className="num">{lv}</b> live</span><span className={sign ? 'warn' : ''}><b className="num">{sign}</b> to sign</span></span>
+            </button>
           )
         })}
-      </svg>
-      <div className="legend"><span><i style={{ background: 'var(--brand)' }} />Observations and near misses</span><span><i style={{ background: 'var(--accent)' }} />Incidents</span></div>
-    </div>
+      </div>
+      <section className="allneeds">
+        <h2>Needs someone today</h2>
+        <ul className="needlist wide">
+          {list.slice(0, 14).map((a, i) => <li key={i}><Link to={'/' + a.to}><i className={`t-${a.tone}`} /><span><b>{a.title}</b><br /><span className="muted small">{a.detail}</span></span></Link></li>)}
+        </ul>
+      </section>
+    </>
   )
 }

@@ -13,7 +13,7 @@ export function Inspections() {
   const tplName = (id: string) => snap.inspection_templates.find(t => t.id === id)?.name ?? 'Inspection'
   return (
     <>
-      <div className="head"><div><h1>Inspections</h1><p>Checklists set by site type, at the frequency the law or the client requires. A failed item creates an action with an owner and a due date.</p></div></div>
+      <div className="head"><div><h1>Inspections</h1></div></div>
       <div className="card">
         <div className="card-h"><h2>Schedule</h2></div>
         <div className="tablewrap"><table>
@@ -63,7 +63,7 @@ function Run({ tpl, site, onDone }: { tpl: InspectionTemplate; site: Site; onDon
   }
   return (
     <>
-      <div className="head"><div><p className="mono muted">{site.name}</p><h1>{tpl.name}</h1><p>{tpl.basis}</p></div><button className="btn" onClick={onDone}>Cancel</button></div>
+      <div className="head"><div><p className="mono muted">{site.name}</p><h1>{tpl.name}</h1></div><button className="btn" onClick={onDone}>Cancel</button></div>
       <div className="card">
         {tpl.items.map((item, i) => (
           <div className="irow" key={i}>
