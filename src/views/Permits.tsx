@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useOrg } from '@/app/session'
-import { approvalsFor, canSign, minsTo, nextStep, stage, tm, when, type Stage } from '@/lib/derive'
+import { approvalsFor, canSign, dayLabel, minsTo, nextStep, stage, tm, when, type Stage } from '@/lib/derive'
 import type { Permit } from '@/lib/types'
-import { Empty, Field, Modal, Pill } from '@/ui'
+import { Empty, Field, Modal, PageHead, Pill } from '@/ui'
+import { CODE } from './SitePlan'
 
-const COLS: [Stage, string][] = [['awaiting', 'Awaiting sign-off'], ['ready', 'Ready to issue'], ['live', 'Live'], ['closed', 'Closed, last 7 days']]
+const COLS: [Stage, string][] = [['awaiting', 'Waiting for sign-off'], ['ready', 'Ready to issue'], ['live', 'Live'], ['closed', 'Closed, last 7 days']]
 
 export function Permits() {
   const { snap, inScope, siteId, site, can } = useOrg()
@@ -15,35 +16,38 @@ export function Permits() {
   useEffect(() => { if (params.get('new')) setParams({}, { replace: true }) }, [params, setParams])
   const list = snap.permits.filter(p => inScope(p.site_id))
   const type = (id: string) => snap.permit_types.find(t => t.id === id)
-  const special = (key?: string) => key === 'clinical' || key === 'mri' || key === 'medgas'
+  const by = (k: Stage) => list.filter(p => stage(p, snap.permit_approvals) === k)
+  const mineToSign = by('awaiting').filter(p => { const n = nextStep(p, snap.permit_approvals); return n && canSign(snap, p.site_id, n.role) }).length
+  const ending = by('live').filter(p => p.valid_to && minsTo(p.valid_to) <= 60).length
 
   return (
     <>
-      <div className="head">
-        <div><h1>Permits to work</h1></div>
+      <PageHead kicker={`${dayLabel(new Date())} · ${siteId === 'all' ? 'All sites' : site(siteId)?.name}`} title="Permits to work"
+        stats={[{ label: 'Live', value: by('live').length }, { label: 'Yours to sign', value: mineToSign, tone: 'warn' }, { label: 'Ready to issue', value: by('ready').length }, { label: 'Ending within the hour', value: ending, tone: 'bad' }]}>
         {can.write && <button className="btn pri" onClick={() => setCreating(true)}>Request a permit</button>}
-      </div>
+      </PageHead>
       <div className="board">
         {COLS.map(([k, label]) => {
-          const items = list.filter(p => stage(p, snap.permit_approvals) === k)
+          const items = by(k)
           return (
-            <div className="col" key={k}>
-              <h3><span>{label}</span><span className="num">{items.length}</span></h3>
+            <section className="col" key={k} aria-label={label}>
+              <h2 className={`colhead c-${k}`}><span>{label}</span><span className="num">{items.length}</span></h2>
               {items.length ? items.map(p => {
                 const t = type(p.type_id), n = nextStep(p, snap.permit_approvals), m = p.valid_to ? minsTo(p.valid_to) : 0
                 const mine = n && canSign(snap, p.site_id, n.role)
                 return (
                   <button className={`pcard s-${k}`} key={p.id} onClick={() => setOpen(p.id)}>
-                    <div className="row" style={{ justifyContent: 'space-between' }}><span className="mono">{p.ref}</span><Pill tone={special(t?.key) ? 'acc' : 'mute'}>{t?.label}</Pill></div>
-                    <div className="ttl">{p.description}</div>
-                    <div className="meta">{p.zone}{siteId === 'all' ? `, ${site(p.site_id)?.short_name}` : ''}. Holder {p.holder_name}</div>
-                    {k === 'awaiting' && n && <div className="meta">Next: <b>{n.role}</b>{mine ? <> · <span className="you">yours to sign</span></> : null}</div>}
+                    <span className="pc-top"><span className={`code ${k === 'live' ? (t?.key === 'hot' ? 'hot' : 'live') : k === 'awaiting' ? 'wait' : ''}`}>{CODE[t?.key ?? ''] ?? 'PTW'}</span><span><b>{t?.label}</b><br /><span className="mono muted">{p.ref}</span></span></span>
+                    <span className="ttl">{p.description}</span>
+                    <span className="meta">{p.zone}{siteId === 'all' ? `, ${site(p.site_id)?.short_name}` : ''} · {p.holder_name}</span>
+                    {k === 'awaiting' && n && <span className="meta">Waiting for <b>{n.role}</b>{mine ? <> <span className="you">yours to sign</span></> : null}</span>}
+                    {k === 'ready' && <span className="meta">Signed off. Issue it when work is ready to start.</span>}
                     {k === 'live' && p.valid_to && <TimeLeft from={p.valid_from} to={p.valid_to} mins={m} />}
-                    {k === 'closed' && <div className="meta">{p.status === 'cancelled' ? 'Rejected' : 'Closed'} {when(p.closed_at || p.raised_at)}</div>}
+                    {k === 'closed' && <span className="meta">{p.status === 'cancelled' ? 'Rejected' : 'Closed'} {when(p.closed_at || p.raised_at)}</span>}
                   </button>
                 )
               }) : <Empty>None</Empty>}
-            </div>
+            </section>
           )
         })}
       </div>

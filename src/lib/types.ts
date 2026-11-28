@@ -7,7 +7,7 @@ export interface OrgSummary { id: string; name: string; role: Role }
 export interface Site {
   id: string; org_id: string; name: string; short_name: string; kind: SiteKind; summary: string | null
   manager_name: string | null; phase: string | null; progress: number; colour: string; gate_token: string; active: boolean
-  plan_w: number; plan_h: number
+  plan_w: number; plan_h: number; plan_image: string | null
 }
 export type ZoneKind = 'room' | 'clinical' | 'mri' | 'plant' | 'external' | 'route'
 export interface Zone { id: string; site_id: string; name: string; x: number | null; y: number | null; w: number | null; h: number | null; kind: ZoneKind }

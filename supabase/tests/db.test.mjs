@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const file = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const db = new PGlite();
 await db.exec(file('../local.sql'));
-for (const m of ['001_init.sql', '002_site_plan.sql']) await db.exec(file('../migrations/' + m));
+for (const m of ['001_init.sql', '002_site_plan.sql', '003_site_drawings.sql']) await db.exec(file('../migrations/' + m));
 await db.exec(file('../demo.sql'));
 
 let fails = 0;
@@ -153,6 +153,16 @@ await as('u_admin', `select public.set_site_plan($1, 100, 60, $2::jsonb)`, [rccS
 ok('admin can add a zone to the plan', (await snap('u_admin')).zones.some(z => z.name === 'Quench pipe route'));
 const zr = (await one('u_sup', `select public.report_incident($1, 'Near miss', 'Ladder footed on a wet floor', false, false, 'MRI scan room') as r`, [rccSite.id])).r;
 ok('incidents can be pinned to a zone', (await one('u_admin', `select zone from public.incidents where ref = $1`, [zr])).zone === 'MRI scan room');
+
+// --- Site drawings --------------------------------------------------------
+ok('demo sites carry a drawing', (await snap('u_admin')).sites.every(x => x.plan_image && x.plan_image.startsWith('/plans/')));
+ok('supervisor cannot change a drawing', await throws('u_sup', `select public.set_site_drawing($1, null, 60)`, [rccSite.id], 'not-allowed'));
+ok('drawings must be images', await throws('u_admin', `select public.set_site_drawing($1, 'javascript:alert(1)', 60)`, [rccSite.id], 'drawing-format'));
+await as('u_admin', `select public.set_site_drawing($1, 'data:image/png;base64,iVBORw0KGgo=', 62.5)`, [rccSite.id]);
+ok('admin can upload a drawing', (await snap('u_admin')).sites.find(x => x.id === rccSite.id).plan_h === 63);
+const qz = (await snap('u_admin')).zones.find(z => z.name === 'Quench pipe route');
+await as('u_admin', `select public.clear_zone_area($1)`, [qz.id]);
+ok('an area can be taken off the drawing and the zone kept', (await snap('u_admin')).zones.find(z => z.id === qz.id).w === null);
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);

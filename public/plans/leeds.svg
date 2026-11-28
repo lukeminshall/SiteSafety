@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 58 44" width="2320" height="1760" font-family="Arial Narrow, Arial, Helvetica, sans-serif">
+<rect width="58" height="44" fill="#ffffff"/>
+<defs><pattern id="poche" width="0.35" height="0.35" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.35" height="0.35" fill="#2b2f31"/><line x1="0" y1="0" x2="0" y2="0.35" stroke="#4a4f52" stroke-width="0.06"/></pattern><pattern id="tarmac" width="0.6" height="0.6" patternUnits="userSpaceOnUse"><circle cx="0.15" cy="0.2" r="0.025" fill="#b9bcbd"/><circle cx="0.45" cy="0.48" r="0.02" fill="#c8cacb"/></pattern><pattern id="hatch" width="0.5" height="0.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="0.5" stroke="#c9cccd" stroke-width="0.03"/></pattern></defs>
+<rect x="0.6" y="0.6" width="56.8" height="42.8" fill="none" stroke="#1c1f21" stroke-width="0.05"/>
+<line x1="5" y1="2.4" x2="5" y2="35.6" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="5" cy="1.9" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="5" y="2.05" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">A</text>
+<line x1="13" y1="2.4" x2="13" y2="35.6" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="13" cy="1.9" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="13" y="2.05" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">B</text>
+<line x1="21" y1="2.4" x2="21" y2="35.6" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="21" cy="1.9" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="21" y="2.05" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">C</text>
+<line x1="27" y1="2.4" x2="27" y2="35.6" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="27" cy="1.9" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="27" y="2.05" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">D</text>
+<line x1="33" y1="2.4" x2="33" y2="35.6" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="33" cy="1.9" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="33" y="2.05" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">E</text>
+<line x1="41" y1="2.4" x2="41" y2="35.6" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="41" cy="1.9" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="41" y="2.05" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">F</text>
+<line x1="2.4" y1="5" x2="53.6" y2="5" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="1.9" cy="5" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="1.9" y="5.16" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">1</text>
+<line x1="2.4" y1="15" x2="53.6" y2="15" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="1.9" cy="15" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="1.9" y="15.16" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">2</text>
+<line x1="2.4" y1="25" x2="53.6" y2="25" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt" stroke-dasharray="0.6 0.15 0.08 0.15"/>
+<circle cx="1.9" cy="25" r="0.48" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="1.9" y="25.16" font-size="0.46" font-weight="600" fill="#1c1f21" text-anchor="middle">3</text>
+<line x1="5" y1="3.4" x2="41" y2="3.4" stroke="#5f6468" stroke-width="0.012" stroke-linecap="butt"/>
+<line x1="4.85" y1="3.55" x2="5.15" y2="3.25" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="12.85" y1="3.55" x2="13.15" y2="3.25" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="20.85" y1="3.55" x2="21.15" y2="3.25" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="26.85" y1="3.55" x2="27.15" y2="3.25" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="32.85" y1="3.55" x2="33.15" y2="3.25" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="40.85" y1="3.55" x2="41.15" y2="3.25" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<text x="9.0" y="3.22" font-size="0.3" font-weight="400" fill="#5f6468" text-anchor="middle">8000</text>
+<text x="17.0" y="3.22" font-size="0.3" font-weight="400" fill="#5f6468" text-anchor="middle">8000</text>
+<text x="24.0" y="3.22" font-size="0.3" font-weight="400" fill="#5f6468" text-anchor="middle">6000</text>
+<text x="30.0" y="3.22" font-size="0.3" font-weight="400" fill="#5f6468" text-anchor="middle">6000</text>
+<text x="37.0" y="3.22" font-size="0.3" font-weight="400" fill="#5f6468" text-anchor="middle">8000</text>
+<text x="13.0" y="6.05" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">G.01</text>
+<text x="13.0" y="6.65" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">GROUND FLOOR MRI SUITE</text>
+<text x="13.0" y="7.25" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">320 m²  ·  shell, RF cage to follow</text>
+<rect x="11.75" y="14.85" width="2.5" height="2.3" rx="0.35" fill="#eef2f7" stroke="#1c1f21" stroke-width="0.035"/>
+<circle cx="13" cy="16" r="0.42" fill="#ffffff" stroke="#1c1f21" stroke-width="0.03"/>
+<rect x="12.65" y="17.15" width="0.7" height="2.4" rx="0.1" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<circle cx="13" cy="16" r="3.1" fill="none" stroke="#1a5fb4" stroke-width="0.025" stroke-dasharray="0.25 0.15"/>
+<text x="13" y="12.7" font-size="0.26" font-weight="600" fill="#1a5fb4" text-anchor="middle" letter-spacing="0.03">5 GAUSS LINE</text>
+<text x="27.0" y="6.05" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">G.02</text>
+<text x="27.0" y="6.65" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">GROUND FLOOR CT</text>
+<text x="27.0" y="7.25" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">240 m²</text>
+<rect x="25.8" y="14.0" width="2.4" height="1.0" rx="0.3" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<circle cx="27" cy="14.5" r="0.32" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="26.7" y="15.0" width="0.6" height="2.2" rx="0.1" fill="#ffffff" stroke="#1c1f21" stroke-width="0.025"/>
+<text x="37.0" y="8.55" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">G.03</text>
+<text x="37.0" y="9.15" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">MAIN SWITCH</text>
+<text x="37.0" y="9.7" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">ROOM</text>
+<text x="37.0" y="10.3" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">64 m²</text>
+<rect x="33.6" y="5.5" width="6.8" height="1.0" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="33.6" y1="5.5" x2="40.4" y2="6.5" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="37.0" y="6.12" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">LV SWITCHBOARD</text>
+<rect x="33.6" y="11.0" width="2.2" height="1.5" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="33.6" y1="11.0" x2="35.8" y2="12.5" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="34.7" y="11.87" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">DB-2</text>
+<text x="37.0" y="18.55" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">G.04</text>
+<text x="37.0" y="19.15" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">STAIR AND RISER</text>
+<text x="37.0" y="19.7" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">TO FIRST FLOOR</text>
+<text x="37.0" y="20.25" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">PLANT</text>
+<text x="37.0" y="20.85" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">96 m²</text>
+<rect x="34" y="21.4" width="6" height="2.8" rx="0" fill="#ffffff" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="34.6" y1="21.4" x2="34.6" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="35.2" y1="21.4" x2="35.2" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="35.8" y1="21.4" x2="35.8" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="36.4" y1="21.4" x2="36.4" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="37.0" y1="21.4" x2="37.0" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="37.6" y1="21.4" x2="37.6" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="38.2" y1="21.4" x2="38.2" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="38.8" y1="21.4" x2="38.8" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="39.4" y1="21.4" x2="39.4" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<line x1="34.2" y1="22.8" x2="39.7" y2="22.8" stroke="#1c1f21" stroke-width="0.02" stroke-linecap="butt"/>
+<path d="M39.7 22.65 l0.25 0.15 l-0.25 0.15" fill="none" stroke="#1c1f21" stroke-width="0.02"/>
+<rect x="43.5" y="5" width="9.5" height="20" rx="0" fill="url(#hatch)" stroke="#1c1f21" stroke-width="0.04" stroke-dasharray="0.5 0.2"/>
+<text x="48.25" y="4.4" font-size="0.3" font-weight="700" fill="#5f6468" text-anchor="middle">INSET: LEVEL 03 ROOF</text>
+<rect x="44.5" y="7" width="3.5" height="5" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="44.5" y1="7" x2="48.0" y2="12" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="46.25" y="9.62" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">AHU 01</text>
+<rect x="49" y="7" width="3" height="3" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="49" y1="7" x2="52" y2="10" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="50.5" y="8.62" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">CHILLER</text>
+<rect x="44.5" y="14" width="7.5" height="2.4" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="44.5" y1="14" x2="52.0" y2="16.4" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="48.25" y="15.32" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">MEWP ACCESS</text>
+<text x="48.25" y="20.55" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">R.01</text>
+<text x="48.25" y="21.15" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">ROOF PLANT DECK</text>
+<text x="48.25" y="21.75" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">190 m²  ·  edge protection</text>
+<rect x="4.85" y="4.85" width="36.3" height="0.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="4.85" y="24.85" width="36.3" height="0.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="4.85" y="4.85" width="0.3" height="20.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="40.85" y="4.85" width="0.3" height="20.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="20.9" y="4.9" width="0.2" height="20.2" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="32.9" y="4.9" width="0.2" height="20.2" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="32.9" y="12.9" width="8.2" height="0.2" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
+<rect x="11" y="24.83" width="1.8" height="0.33999999999999997" fill="#ffffff"/>
+<line x1="11" y1="25" x2="11" y2="23.2" stroke="#1c1f21" stroke-width="0.03" stroke-linecap="butt"/>
+<path d="M12.8 25 A1.8 1.8 0 0 0 11 23.2" fill="none" stroke="#5f6468" stroke-width="0.02"/>
+<rect x="25" y="24.83" width="1.8" height="0.33999999999999997" fill="#ffffff"/>
+<line x1="25" y1="25" x2="25" y2="23.2" stroke="#1c1f21" stroke-width="0.03" stroke-linecap="butt"/>
+<path d="M26.8 25 A1.8 1.8 0 0 0 25 23.2" fill="none" stroke="#5f6468" stroke-width="0.02"/>
+<rect x="20.88" y="21" width="0.24000000000000002" height="1.2" fill="#ffffff"/>
+<line x1="21" y1="21" x2="22.2" y2="21" stroke="#1c1f21" stroke-width="0.03" stroke-linecap="butt"/>
+<path d="M21 22.2 A1.2 1.2 0 0 0 22.2 21" fill="none" stroke="#5f6468" stroke-width="0.02"/>
+<rect x="36" y="12.88" width="1.0" height="0.24000000000000002" fill="#ffffff"/>
+<line x1="36" y1="13" x2="36" y2="14.0" stroke="#1c1f21" stroke-width="0.03" stroke-linecap="butt"/>
+<path d="M37.0 13 A1.0 1.0 0 0 1 36 14.0" fill="none" stroke="#5f6468" stroke-width="0.02"/>
+<rect x="35" y="24.83" width="1.0" height="0.33999999999999997" fill="#ffffff"/>
+<line x1="35" y1="25" x2="35" y2="24.0" stroke="#1c1f21" stroke-width="0.03" stroke-linecap="butt"/>
+<path d="M36.0 25 A1.0 1.0 0 0 0 35 24.0" fill="none" stroke="#5f6468" stroke-width="0.02"/>
+<rect x="23" y="4.85" width="8" height="0.3" fill="#ffffff" stroke="#1c1f21" stroke-width="0.02"/>
+<line x1="23" y1="5" x2="31" y2="5" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<rect x="4.85" y="8" width="0.3" height="13" fill="#ffffff" stroke="#1c1f21" stroke-width="0.02"/>
+<line x1="5" y1="8" x2="5" y2="21" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<rect x="3.5" y="27" width="50" height="8" rx="0" fill="url(#tarmac)" stroke="#5f6468" stroke-width="0.02"/>
+<line x1="3.5" y1="34.4" x2="53.5" y2="34.4" stroke="#b45f00" stroke-width="0.06" stroke-linecap="butt" stroke-dasharray="0.5 0.25"/>
+<text x="53.3" y="34.1" font-size="0.28" font-weight="700" fill="#b45f00" text-anchor="end">SITE HOARDING</text>
+<rect x="6" y="28.5" width="6" height="2.6" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="6" y1="28.5" x2="12" y2="31.1" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="9.0" y="29.92" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">WELFARE</text>
+<rect x="13" y="28.5" width="6" height="2.6" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="13" y1="28.5" x2="19" y2="31.1" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="16.0" y="29.92" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">SITE OFFICE</text>
+<rect x="20" y="28.5" width="3" height="2.6" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
+<line x1="20" y1="28.5" x2="23" y2="31.1" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
+<text x="21.5" y="29.92" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">DRYING</text>
+<line x1="27.0" y1="28" x2="27.0" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="29.5" y1="28" x2="29.5" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="32.0" y1="28" x2="32.0" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="34.5" y1="28" x2="34.5" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="37.0" y1="28" x2="37.0" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="39.5" y1="28" x2="39.5" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="42.0" y1="28" x2="42.0" y2="32.5" stroke="#ffffff" stroke-width="0.03" stroke-linecap="butt"/>
+<line x1="27.0" y1="28" x2="27.0" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="29.5" y1="28" x2="29.5" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="32.0" y1="28" x2="32.0" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="34.5" y1="28" x2="34.5" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="37.0" y1="28" x2="37.0" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="39.5" y1="28" x2="39.5" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="42.0" y1="28" x2="42.0" y2="32.5" stroke="#5f6468" stroke-width="0.02" stroke-linecap="butt"/>
+<text x="35" y="33.6" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">CONTRACTOR PARKING</text>
+<rect x="44" y="28" width="8" height="5" rx="0" fill="none" stroke="#b45f00" stroke-width="0.04" stroke-dasharray="0.4 0.2"/>
+<text x="48" y="30.7" font-size="0.3" font-weight="700" fill="#b45f00" text-anchor="middle">CRANE PAD</text>
+<g transform="translate(55.6 1.8)"><circle r="0.9" fill="none" stroke="#1c1f21" stroke-width="0.03"/><path d="M0 -0.85 L0.32 0.5 L0 0.25 L-0.32 0.5 Z" fill="#1c1f21"/><text y="-1.15" font-size="0.42" font-weight="700" text-anchor="middle" fill="#1c1f21">N</text></g>
+<rect x="5" y="37.4" width="1" height="0.22" rx="0" fill="#1c1f21" stroke="#1c1f21" stroke-width="0.02"/>
+<rect x="6" y="37.4" width="1" height="0.22" rx="0" fill="#ffffff" stroke="#1c1f21" stroke-width="0.02"/>
+<rect x="7" y="37.4" width="1" height="0.22" rx="0" fill="#1c1f21" stroke="#1c1f21" stroke-width="0.02"/>
+<rect x="8" y="37.4" width="1" height="0.22" rx="0" fill="#ffffff" stroke="#1c1f21" stroke-width="0.02"/>
+<rect x="9" y="37.4" width="1" height="0.22" rx="0" fill="#1c1f21" stroke="#1c1f21" stroke-width="0.02"/>
+<text x="5" y="38.1" font-size="0.28" font-weight="400" fill="#5f6468" text-anchor="middle">0</text>
+<text x="6" y="38.1" font-size="0.28" font-weight="400" fill="#5f6468" text-anchor="middle">1</text>
+<text x="10" y="38.1" font-size="0.28" font-weight="400" fill="#5f6468" text-anchor="middle">5</text>
+<text x="10.4" y="38.1" font-size="0.28" font-weight="400" fill="#5f6468" text-anchor="start">m</text>
+<text x="5" y="36.6" font-size="0.5" font-weight="700" fill="#1c1f21" text-anchor="start" letter-spacing="0.04">GROUND FLOOR AND SITE GENERAL ARRANGEMENT</text>
+<rect x="34.4" y="36.9" width="22.0" height="4.6" rx="0" fill="#ffffff" stroke="#1c1f21" stroke-width="0.035"/>
+<line x1="43.6" y1="36.9" x2="43.6" y2="41.5" stroke="#1c1f21" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="49.8" y1="36.9" x2="49.8" y2="41.5" stroke="#1c1f21" stroke-width="0.02" stroke-linecap="butt"/>
+<line x1="34.4" y1="39.2" x2="56.4" y2="39.2" stroke="#1c1f21" stroke-width="0.02" stroke-linecap="butt"/>
+<text x="34.7" y="37.55" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">PROJECT</text>
+<text x="34.7" y="38.2" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">Leeds Diagnostic Centre</text>
+<text x="43.9" y="37.55" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">DRAWING</text>
+<text x="43.9" y="38.2" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">Ground floor and site GA</text>
+<text x="50.1" y="37.55" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">CLIENT</text>
+<text x="50.1" y="38.2" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">NHS Trust (sample)</text>
+<text x="34.7" y="39.85" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">CONTRACTOR</text>
+<text x="34.7" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">Calder Build Ltd</text>
+<text x="43.9" y="39.85" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">DRAWING NO.</text>
+<text x="43.9" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">CB-LDC-A-GA-001</text>
+<text x="50.1" y="39.85" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">REV  ·  SCALE</text>
+<text x="50.1" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">F · 1:100 @ A1</text>
+</svg>

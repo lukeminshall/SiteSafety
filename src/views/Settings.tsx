@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState, type PointerEvent as RPE } from 'react'
 import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
-import type { Role, Site, SiteKind } from '@/lib/types'
-import { Empty, Field, Modal, Pill, Qr, useToast } from '@/ui'
+import type { Role, Site, SiteKind, ZoneKind } from '@/lib/types'
+import { Empty, Field, Modal, PageHead, Pill, Qr, useToast } from '@/ui'
 import { KIND } from './Overview'
 
 // Full link to a route, for QR codes and invites. Works with either router.
@@ -14,10 +14,12 @@ export function Settings() {
   const { snap, can } = useOrg()
   const [edit, setEdit] = useState<Site | 'new' | null>(null)
   const [qr, setQr] = useState<Site | null>(null)
+  const [drawing, setDrawing] = useState<string | null>(null)
   return (
     <>
-      <div className="head"><div><h1>Settings</h1></div>
-        {can.manage && <button className="btn pri" onClick={() => setEdit('new')}>Add a site</button>}</div>
+      <PageHead kicker={snap.org.name} title="Settings" meta="Sites, site drawings and gate QR codes, permit signatories and the team.">
+        {can.manage && <button className="btn pri" onClick={() => setEdit('new')}>Add a site</button>}
+      </PageHead>
       <div className="card">
         <div className="card-h"><h2>Sites</h2></div>
         <div className="tablewrap"><table>
@@ -27,7 +29,7 @@ export function Settings() {
               <td><span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: s.colour }} /><b>{s.name}</b>{!s.active && <Pill tone="mute">Archived</Pill>}</span></td>
               <td>{KIND[s.kind]}</td><td>{s.manager_name}</td>
               <td className="small muted">{snap.zones.filter(z => z.site_id === s.id).map(z => z.name).join(', ')}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><button className="btn sm" onClick={() => setQr(s)}>Gate QR</button> <button className="btn sm" onClick={() => setEdit(s)}>Edit</button></td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{can.manage && <><button className="btn sm" onClick={() => setDrawing(s.id)}>Drawing</button> </>}<button className="btn sm" onClick={() => setQr(s)}>Gate QR</button> <button className="btn sm" onClick={() => setEdit(s)}>Edit</button></td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -36,6 +38,7 @@ export function Settings() {
       <Signatories />
       {can.admin && <Team />}
       {edit && <SiteForm site={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {drawing && <DrawingEditor site={snap.sites.find(s => s.id === drawing)!} onClose={() => setDrawing(null)} />}
       {qr && <GateQr site={snap.sites.find(s => s.id === qr.id)!} onClose={() => setQr(null)} />}
     </>
   )
@@ -174,6 +177,88 @@ function Team() {
         <Field id="iv-role" label="Role"><select id="iv-role" value={role} onChange={e => setRole(e.target.value as Role)}>{ROLES.map(([r, d]) => <option key={r} value={r}>{d}</option>)}</select></Field>
         <button className="btn pri" onClick={() => void run<string>('create_invite', { p_org: snap.org.id, p_role: role, p_label: label || null }, 'Invite created: copy the link below').then(() => setLabel(''))}>Create invite link</button>
       </div>
+    </div>
+  )
+}
+
+// ---------- Site drawing: upload the floor plan and mark the areas on it ----------
+interface Box { id?: string; name: string; kind: ZoneKind; x: number; y: number; w: number; h: number }
+const AREA_KINDS: [ZoneKind, string][] = [['room', 'Work area'], ['clinical', 'Occupied by patients'], ['mri', 'MRI Zone 4'], ['plant', 'Plant'], ['route', 'Route or corridor'], ['external', 'External']]
+
+function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
+  const { snap, run } = useOrg()
+  const toast = useToast()
+  const zones = snap.zones.filter(z => z.site_id === site.id)
+  const [image, setImage] = useState<string | null>(site.plan_image)
+  const [h, setH] = useState<number>(site.plan_h || 60)
+  const [boxes, setBoxes] = useState<Box[]>(zones.filter(z => z.w).map(z => ({ id: z.id, name: z.name, kind: z.kind, x: Number(z.x), y: Number(z.y), w: Number(z.w), h: Number(z.h) })))
+  const [draft, setDraft] = useState<Box | null>(null)
+  const [naming, setNaming] = useState<Box | null>(null)
+  const [busy, setBusy] = useState(false)
+  const area = useRef<HTMLDivElement>(null)
+  const start = useRef<{ x: number; y: number } | null>(null)
+
+  const pick = (f?: File) => {
+    if (!f) return
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('Use a PNG, JPG, WebP or SVG image. For a PDF, export the page as an image first.')
+    if (f.size > 3 * 1024 * 1024) return toast('That file is over 3 MB. Export it at a lower resolution.')
+    const r = new FileReader()
+    r.onload = () => {
+      const url = String(r.result), img = new Image()
+      img.onload = () => { setImage(url); setH(Math.round((img.naturalHeight / img.naturalWidth) * 1000) / 10 || 60) }
+      img.src = url
+    }
+    r.readAsDataURL(f)
+  }
+  const at = (e: RPE) => { const b = area.current!.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 100, y: ((e.clientY - b.top) / b.height) * h } }
+  const down = (e: RPE) => { if (naming) return; start.current = at(e); (e.target as Element).setPointerCapture?.(e.pointerId) }
+  const move = (e: RPE) => { if (!start.current) return; const p = at(e), s0 = start.current; setDraft({ name: '', kind: 'room', x: Math.min(s0.x, p.x), y: Math.min(s0.y, p.y), w: Math.abs(p.x - s0.x), h: Math.abs(p.y - s0.y) }) }
+  const up = () => { start.current = null; if (draft && draft.w > 1.5 && draft.h > 1.5) setNaming(draft); setDraft(null) }
+  const unplaced = zones.filter(z => !boxes.some(b => b.id === z.id))
+
+  const save = async () => {
+    if (!image) return toast('Upload the drawing first.')
+    setBusy(true)
+    await run('set_site_drawing', { p_site: site.id, p_image: image, p_h: h })
+    await run('set_site_plan', { p_site: site.id, p_w: 100, p_h: Math.round(h), p_zones: boxes.map(b => ({ name: b.name, kind: b.kind, x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2) })) })
+    for (const z of zones.filter(z => z.w && !boxes.some(b => b.id === z.id))) await run('clear_zone_area', { p_zone: z.id })
+    setBusy(false); toast('Drawing saved'); onClose()
+  }
+
+  return (
+    <Modal title={`Site drawing: ${site.short_name}`} onClose={onClose} wide>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <p className="muted small" style={{ maxWidth: '60ch' }}>Upload the floor plan, then drag a box over each area people work in. Permits, people and reports will show on the drawing in those areas.</p>
+        <label className="btn"><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={e => pick(e.target.files?.[0])} />{image ? 'Replace drawing' : 'Upload drawing'}</label>
+      </div>
+      {image ? (
+        <div className="editor">
+          <div className="drawing-area editable" ref={area} style={{ aspectRatio: `100 / ${h}` }} onPointerDown={down} onPointerMove={move} onPointerUp={up}>
+            <img src={image} alt="Site drawing" draggable={false} />
+            {[...boxes, ...(draft ? [draft] : []), ...(naming ? [naming] : [])].map((b, i) => (
+              <div key={b.id ?? `n${i}`} className={`ebox k-${b.kind} ${b === draft || b === naming ? 'draft' : ''}`} style={{ left: `${b.x}%`, top: `${(b.y / h) * 100}%`, width: `${b.w}%`, height: `${(b.h / h) * 100}%` }}>
+                {b !== draft && b !== naming && <span>{b.name}<button aria-label={`Remove ${b.name}`} onPointerDown={e => e.stopPropagation()} onClick={() => setBoxes(bs => bs.filter(x => x !== b))}>×</button></span>}
+              </div>
+            ))}
+          </div>
+          {naming && <AreaName box={naming} free={unplaced.map(z => z.name)} onCancel={() => setNaming(null)}
+            onSave={b => { const z = zones.find(z => z.name === b.name); setBoxes(bs => [...bs.filter(x => x.name !== b.name), { ...b, id: z?.id }]); setNaming(null) }} />}
+          <p className="muted small">{boxes.length} area{boxes.length === 1 ? '' : 's'} marked.{unplaced.length ? ` Not on the drawing yet: ${unplaced.map(z => z.name).join(', ')}.` : ''}</p>
+        </div>
+      ) : <div className="nodrawing"><b>No drawing yet</b><p className="muted">A PNG or JPG export of the general arrangement drawing works best.</p></div>}
+      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn pri" disabled={busy || !image} onClick={() => void save()}>Save drawing</button></div>
+    </Modal>
+  )
+}
+
+function AreaName({ box, free, onCancel, onSave }: { box: Box; free: string[]; onCancel: () => void; onSave: (b: Box) => void }) {
+  const [name, setName] = useState(free[0] ?? '')
+  const [kind, setKind] = useState<ZoneKind>('room')
+  return (
+    <div className="areaname">
+      <Field id="an-name" label="Name this area"><input id="an-name" list="an-free" value={name} onChange={e => setName(e.target.value)} placeholder="For example: Plant room B" autoFocus /><datalist id="an-free">{free.map(f => <option key={f} value={f} />)}</datalist></Field>
+      <Field id="an-kind" label="What kind of area"><select id="an-kind" value={kind} onChange={e => setKind(e.target.value as ZoneKind)}>{AREA_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+      <div className="row"><button className="btn" onClick={onCancel}>Cancel</button><button className="btn pri" disabled={name.trim().length < 2} onClick={() => onSave({ ...box, name: name.trim(), kind })}>Add area</button></div>
     </div>
   )
 }

@@ -1,47 +1,60 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useOrg } from '@/app/session'
-import { when } from '@/lib/derive'
+import { tm, when } from '@/lib/derive'
 import type { IncidentType } from '@/lib/types'
-import { Empty, Field, Modal, Pill, SiteTag } from '@/ui'
+import { Empty, Field, Modal, PageHead, Pill } from '@/ui'
 
 export const TYPES: IncidentType[] = ['Near miss', 'Injury', 'Dangerous occurrence', 'Infection control breach', 'MRI safety', 'Unsafe condition', 'Positive observation']
 const tone = (t: IncidentType) => t === 'Positive observation' ? 'ok' : t === 'Injury' || t === 'Dangerous occurrence' ? 'bad' : t === 'Near miss' || t === 'Unsafe condition' ? 'warn' : 'acc'
 
+const SHORT: Record<IncidentType, string> = { 'Near miss': 'NM', Injury: 'INJ', 'Dangerous occurrence': 'DO', 'Infection control breach': 'IPC', 'MRI safety': 'MRI', 'Unsafe condition': 'UC', 'Positive observation': 'OBS' }
+
 export function Incidents() {
-  const { snap, inScope, site, can, run } = useOrg()
+  const { snap, inScope, site, siteId, can, run } = useOrg()
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(params.get('new') === '1' && can.write)
+  const [filter, setFilter] = useState<'all' | 'open' | 'riddor'>('all')
   useEffect(() => { if (params.get('new')) setParams({}, { replace: true }) }, [params, setParams])
-  const list = snap.incidents.filter(i => inScope(i.site_id))
+  const all = snap.incidents.filter(i => inScope(i.site_id))
+  const list = all.filter(i => filter === 'all' || (filter === 'open' ? i.status !== 'Closed' : i.riddor))
+  // Group the log by day, newest first.
+  const days: [string, typeof list][] = []
+  for (const i of list) { const k = when(i.at).replace(/ \d\d:\d\d$/, ''); const g = days.find(d => d[0] === k); if (g) g[1].push(i); else days.push([k, [i]]) }
+
   return (
     <>
-      <div className="head">
-        <div><h1>Incidents and observations</h1></div>
+      <PageHead kicker={`Last 90 days · ${siteId === 'all' ? 'All sites' : site(siteId)?.name}`} title="Incidents and observations"
+        stats={[{ label: 'Open', value: all.filter(i => i.status !== 'Closed').length, tone: 'warn' }, { label: 'Near misses', value: all.filter(i => i.type === 'Near miss' || i.type === 'Unsafe condition').length },
+          { label: 'Good practice', value: all.filter(i => i.type === 'Positive observation').length }, { label: 'RIDDOR', value: all.filter(i => i.riddor).length, tone: 'bad' }]}>
         {can.write && <button className="btn pri" onClick={() => setCreating(true)}>Report something</button>}
+      </PageHead>
+      <div className="seg filters" role="group" aria-label="Show">
+        {([['all', 'Everything'], ['open', 'Open only'], ['riddor', 'RIDDOR']] as const).map(([k, l]) => <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
       </div>
-      <div className="tiles">
-        <div className="tile"><div className="v">{list.filter(i => i.type === 'Positive observation').length}</div><div className="l">Positive observations</div></div>
-        <div className="tile"><div className="v">{list.filter(i => i.type === 'Near miss' || i.type === 'Unsafe condition').length}</div><div className="l">Near misses and unsafe conditions</div></div>
-        <div className="tile"><div className="v">{list.filter(i => i.type === 'Infection control breach' || i.type === 'MRI safety').length}</div><div className="l">Clinical safety events</div></div>
-        <div className={`tile ${list.some(i => i.riddor) ? 'bad' : 'ok'}`}><div className="v">{list.filter(i => i.riddor).length}</div><div className="l">RIDDOR reportable</div></div>
+      <div className="daylog">
+        {days.map(([day, items]) => (
+          <section key={day}>
+            <h2 className="sechead">{day}</h2>
+            <ul>{items.map(i => (
+              <li key={i.id} className={`entry e-${tone(i.type)}`}>
+                <span className="code">{SHORT[i.type]}</span>
+                <div className="body">
+                  <p className="what"><b>{i.type}</b>{i.zone && <> in {i.zone}</>}{siteId === 'all' && <>, {site(i.site_id)?.short_name}</>}{i.riddor && <> <Pill tone="bad">RIDDOR</Pill></>}</p>
+                  <p>{i.description}</p>
+                  {(i.riddor_reason || i.notify) && <p className="alertline">{[i.riddor_reason, i.notify].filter(Boolean).join('. ')}</p>}
+                  <p className="muted small">{i.reported_by_name} · {tm(i.at)} · <span className="mono">{i.ref}</span></p>
+                </div>
+                <div className="state">{i.status === 'Closed' ? <Pill tone="mute">Closed</Pill> : can.manage
+                  ? <select className="btn sm" aria-label={`Status of ${i.ref}`} value={i.status} onChange={e => void run('set_incident_status', { p_incident: i.id, p_status: e.target.value }, `${i.ref} updated`)}>
+                      <option>Open</option><option>Investigating</option><option>Closed</option></select>
+                  : <Pill tone="warn">{i.status}</Pill>}</div>
+              </li>
+            ))}</ul>
+          </section>
+        ))}
+        {!list.length && <Empty>Nothing to show.</Empty>}
       </div>
-      <div className="card"><div className="tablewrap"><table>
-        <thead><tr><th>Ref</th><th>Type</th><th>What happened</th><th>Site</th><th>When</th><th>Status</th></tr></thead>
-        <tbody>{list.map(i => (
-          <tr key={i.id}>
-            <td className="mono">{i.ref}</td>
-            <td><Pill tone={tone(i.type)}>{i.type}</Pill>{i.riddor && <><br /><Pill tone="bad">RIDDOR</Pill></>}</td>
-            <td style={{ minWidth: 280 }}>{i.zone && <b className="zonelabel">{i.zone}</b>}{i.description}{(i.riddor_reason || i.notify) && <><br /><span className="muted small">{[i.riddor_reason, i.notify].filter(Boolean).join('. ')}</span></>}</td>
-            <td><SiteTag site={site(i.site_id)} /></td>
-            <td className="num" style={{ whiteSpace: 'nowrap' }}>{when(i.at)}<br /><span className="muted small">{i.reported_by_name}</span></td>
-            <td>{i.status === 'Closed' ? <Pill tone="mute">Closed</Pill> : can.manage
-              ? <select className="btn sm" aria-label={`Status of ${i.ref}`} value={i.status} onChange={e => void run('set_incident_status', { p_incident: i.id, p_status: e.target.value }, `${i.ref} updated`)}>
-                  <option>Open</option><option>Investigating</option><option>Closed</option></select>
-              : <Pill tone="warn">{i.status}</Pill>}</td>
-          </tr>
-        ))}</tbody>
-      </table></div>{!list.length && <Empty>Nothing reported yet.</Empty>}</div>
       {creating && <Report onClose={() => setCreating(false)} />}
     </>
   )

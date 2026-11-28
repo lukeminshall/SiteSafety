@@ -58,3 +58,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export const useToast = () => useContext(ToastCtx)
 
 export function Empty({ children }: { children: ReactNode }) { return <p className="empty">{children}</p> }
+
+// ---------- Page header: what this is, for where, and the figures that matter ----------
+export interface Stat { label: string; value: number | string; tone?: 'ok' | 'warn' | 'bad' }
+export function PageHead({ kicker, title, meta, stats, children }: { kicker?: ReactNode; title: ReactNode; meta?: ReactNode; stats?: Stat[]; children?: ReactNode }) {
+  return (
+    <header className="board-head">
+      <div>
+        {kicker && <p className="kicker">{kicker}</p>}
+        <h1>{title}</h1>
+        {meta && <p className="meta">{meta}</p>}
+      </div>
+      <div className="head-right">
+        {stats && <dl className="stats">{stats.map(s => <div key={s.label} className={s.value && s.tone ? s.tone : ''}><dt>{s.label}</dt><dd className="num">{s.value}</dd></div>)}</dl>}
+        {children && <div className="row head-actions">{children}</div>}
+      </div>
+    </header>
+  )
+}
