@@ -146,7 +146,7 @@ function NeedsYou({ siteId, onPermit }: { siteId: string; onPermit: (id: string)
     <div className="needs">
       <p className="kicker">Before the end of the shift</p>
       <h2>{list.length ? `${list.length} thing${list.length === 1 ? '' : 's'} need${list.length === 1 ? 's' : ''} you` : 'Nothing needs you'}</h2>
-      <p className="muted small">Select a zone on the plan to see what is happening there.</p>
+      <p className="muted small">Select an area on the drawing to see what is happening there.</p>
       <ul className="needlist">
         {list.slice(0, 9).map((a, i) => {
           const permit = a.to === 'permits' ? toSign.find(p => a.title.startsWith(p.ref)) ?? snap.permits.find(p => a.title.startsWith(p.ref)) : undefined

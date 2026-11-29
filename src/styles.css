@@ -347,6 +347,20 @@ button.area:hover{border-color:rgba(18,21,23,.55);background-color:rgba(255,196,
 .plankey .ptag.live{box-shadow:inset 4px 0 0 var(--hivis)}
 .plankey .flag{width:18px;height:16px;font-size:10px;padding-top:4px}
 
+/* Zoom and pan */
+.zoomframe{position:relative}
+.zoombox{width:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:thin;background:#fff}
+.zoombox.grab{cursor:grab}
+.zoombox.grab:active{cursor:grabbing}
+.zoominner{min-width:100%}
+.zoomctl{position:absolute;right:10px;bottom:10px;display:flex;align-items:stretch;background:#fff;border:1.5px solid #121517;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:3}
+.zoomctl button{border:0;border-right:1px solid var(--line-2);background:#fff;color:#121517;min-width:38px;height:36px;font-size:20px;font-weight:600;cursor:pointer;padding:0 10px}
+.zoomctl button.fit{font-size:14px;border-right:0;border-left:1px solid var(--line-2)}
+.zoomctl button:hover:not(:disabled){background:var(--hivis)}
+.zoomctl button:disabled{color:#b9bdbf;cursor:default}
+.zoomctl span{display:grid;place-items:center;min-width:56px;font-size:13px;font-weight:600;color:#121517;border-right:1px solid var(--line-2)}
+.pdfpages{gap:10px}
+
 /* Drawing editor */
 .editor{display:flex;flex-direction:column;gap:12px}
 .drawing-area.editable{cursor:crosshair;border:1px solid var(--line-2);touch-action:none}

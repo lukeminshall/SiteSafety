@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
 import { minsTo, nextStep, tm } from '@/lib/derive'
 import type { Permit, Site, Zone } from '@/lib/types'
+import { ZoomFrame } from '@/ui/Zoom'
 
 // Short codes as they appear on a permit board in the site office.
 export const CODE: Record<string, string> = { hot: 'HW', height: 'WAH', elec: 'EI', clinical: 'LCA', mri: 'MRI', medgas: 'MGPS' }
@@ -37,8 +38,7 @@ export function SitePlan({ site, selected, onSelect, compact = false }: { site: 
     </div>
   )
 
-  return (
-    <div className={`drawing ${compact ? 'compact' : ''}`}>
+  const area = (
       <div className="drawing-area" style={{ aspectRatio: `${W} / ${H}` }}>
         <img src={site.plan_image} alt={`Drawing of ${site.name}`} draggable={false} />
         {states.map(({ zone, live, pending, people, incidents }) => {
@@ -63,8 +63,9 @@ export function SitePlan({ site, selected, onSelect, compact = false }: { site: 
           )
         })}
       </div>
-    </div>
   )
+  // The full view zooms and pans; the small all-sites thumbnails do not.
+  return <div className={`drawing ${compact ? 'compact' : ''}`}>{compact ? area : <ZoomFrame aspect={`${W} / ${H}`}>{area}</ZoomFrame>}</div>
 }
 
 function Person() {

@@ -4,6 +4,7 @@ import { useOrg } from '@/app/session'
 import type { Role, Site, SiteKind, ZoneKind } from '@/lib/types'
 import { Empty, Field, Modal, PageHead, Pill, Qr, useToast } from '@/ui'
 import { KIND } from './Overview'
+import { ZoomFrame } from '@/ui/Zoom'
 
 // Full link to a route, for QR codes and invites. Works with either router.
 export const appUrl = (path: string) => import.meta.env.VITE_HASH_ROUTER ? `${location.href.split('#')[0]}#${path}` : `${location.origin}${path}`
@@ -198,10 +199,30 @@ function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
   const area = useRef<HTMLDivElement>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
 
-  const pick = (f?: File) => {
+  const [pdf, setPdf] = useState<{ doc: import('pdfjs-dist').PDFDocumentProxy; pages: number; page: number } | null>(null)
+  const [reading, setReading] = useState('')
+  const loadPdfPage = async (doc: import('pdfjs-dist').PDFDocumentProxy, n: number) => {
+    setReading(`Reading page ${n}…`)
+    try { const { pageToImage } = await import('@/lib/pdf'); const r = await pageToImage(doc, n); setImage(r.url); setH(Math.round(r.ratio * 1000) / 10) }
+    catch { toast('That page could not be read. Try exporting it as an image.') }
+    setReading('')
+  }
+  const pick = async (f?: File) => {
     if (!f) return
-    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('Use a PNG, JPG, WebP or SVG image. For a PDF, export the page as an image first.')
-    if (f.size > 3 * 1024 * 1024) return toast('That file is over 3 MB. Export it at a lower resolution.')
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      if (f.size > 40 * 1024 * 1024) return toast('That PDF is over 40 MB. Save just the drawing page and try again.')
+      setReading('Opening the PDF…')
+      try {
+        const { openPdf } = await import('@/lib/pdf')
+        const doc = await openPdf(f)
+        setPdf({ doc, pages: doc.numPages, page: 1 })
+        await loadPdfPage(doc, 1)
+      } catch { setReading(''); toast('That PDF could not be opened. It may be password protected.') }
+      return
+    }
+    setPdf(null)
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('Use a PDF, or a PNG, JPG, WebP or SVG image.')
+    if (f.size > 3 * 1024 * 1024) return toast('That image is over 3 MB. Export it at a lower resolution, or upload the PDF instead.')
     const r = new FileReader()
     r.onload = () => {
       const url = String(r.result), img = new Image()
@@ -228,11 +249,19 @@ function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
   return (
     <Modal title={`Site drawing: ${site.short_name}`} onClose={onClose} wide>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <p className="muted small" style={{ maxWidth: '60ch' }}>Upload the floor plan, then drag a box over each area people work in. Permits, people and reports will show on the drawing in those areas.</p>
-        <label className="btn"><input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={e => pick(e.target.files?.[0])} />{image ? 'Replace drawing' : 'Upload drawing'}</label>
+        <p className="muted small" style={{ maxWidth: '60ch' }}>Upload the floor plan as a PDF or an image, then drag a box over each area people work in. Zoom in to mark small rooms accurately. Permits, people and reports will show on the drawing in those areas.</p>
+        <label className="btn"><input type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = '' }} />{image ? 'Replace drawing' : 'Upload drawing'}</label>
       </div>
+      {reading && <div className="note n-info">{reading}</div>}
+      {pdf && pdf.pages > 1 && (
+        <div className="row pdfpages"><span className="small">This PDF has {pdf.pages} pages. Use page</span>
+          <select className="btn sm" aria-label="PDF page" value={pdf.page} onChange={e => { const n = Number(e.target.value); setPdf({ ...pdf, page: n }); void loadPdfPage(pdf.doc, n) }}>
+            {Array.from({ length: pdf.pages }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
+          <span className="muted small">Areas you have marked stay where they are.</span></div>
+      )}
       {image ? (
         <div className="editor">
+          <ZoomFrame aspect={`100 / ${h}`} pan={false}>
           <div className="drawing-area editable" ref={area} style={{ aspectRatio: `100 / ${h}` }} onPointerDown={down} onPointerMove={move} onPointerUp={up}>
             <img src={image} alt="Site drawing" draggable={false} />
             {[...boxes, ...(draft ? [draft] : []), ...(naming ? [naming] : [])].map((b, i) => (
@@ -241,11 +270,12 @@ function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
               </div>
             ))}
           </div>
+          </ZoomFrame>
           {naming && <AreaName box={naming} free={unplaced.map(z => z.name)} onCancel={() => setNaming(null)}
             onSave={b => { const z = zones.find(z => z.name === b.name); setBoxes(bs => [...bs.filter(x => x.name !== b.name), { ...b, id: z?.id }]); setNaming(null) }} />}
           <p className="muted small">{boxes.length} area{boxes.length === 1 ? '' : 's'} marked.{unplaced.length ? ` Not on the drawing yet: ${unplaced.map(z => z.name).join(', ')}.` : ''}</p>
         </div>
-      ) : <div className="nodrawing"><b>No drawing yet</b><p className="muted">A PNG or JPG export of the general arrangement drawing works best.</p></div>}
+      ) : <div className="nodrawing"><b>No drawing yet</b><p className="muted">Upload the general arrangement drawing. A PDF from the architect is fine.</p></div>}
       <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn pri" disabled={busy || !image} onClick={() => void save()}>Save drawing</button></div>
     </Modal>
   )
