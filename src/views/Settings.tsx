@@ -1,7 +1,8 @@
 import { useRef, useState, type PointerEvent as RPE } from 'react'
 import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
-import type { Role, Site, SiteKind, ZoneKind } from '@/lib/types'
+import type { Drawing, Role, Site, SiteKind, ZoneKind } from '@/lib/types'
+import { drawingsFor, useDrawingImage } from '@/lib/drawings'
 import { Empty, Field, Modal, PageHead, Pill, Qr, useToast } from '@/ui'
 import { KIND } from './Overview'
 import { ZoomFrame } from '@/ui/Zoom'
@@ -30,7 +31,7 @@ export function Settings() {
               <td><span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: s.colour }} /><b>{s.name}</b>{!s.active && <Pill tone="mute">Archived</Pill>}</span></td>
               <td>{KIND[s.kind]}</td><td>{s.manager_name}</td>
               <td className="small muted">{snap.zones.filter(z => z.site_id === s.id).map(z => z.name).join(', ')}</td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{can.manage && <><button className="btn sm" onClick={() => setDrawing(s.id)}>Drawing</button> </>}<button className="btn sm" onClick={() => setQr(s)}>Gate QR</button> <button className="btn sm" onClick={() => setEdit(s)}>Edit</button></td>
+              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{can.manage && <><button className="btn sm" onClick={() => setDrawing(s.id)}>Drawings{(() => { const n = snap.drawings.filter(d => d.site_id === s.id).length; return n ? ` (${n})` : '' })()}</button> </>}<button className="btn sm" onClick={() => setQr(s)}>Gate QR</button> <button className="btn sm" onClick={() => setEdit(s)}>Edit</button></td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -39,7 +40,7 @@ export function Settings() {
       <Signatories />
       {can.admin && <Team />}
       {edit && <SiteForm site={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
-      {drawing && <DrawingEditor site={snap.sites.find(s => s.id === drawing)!} onClose={() => setDrawing(null)} />}
+      {drawing && <Floors site={snap.sites.find(s => s.id === drawing)!} onClose={() => setDrawing(null)} />}
       {qr && <GateQr site={snap.sites.find(s => s.id === qr.id)!} onClose={() => setQr(null)} />}
     </>
   )
@@ -182,17 +183,63 @@ function Team() {
   )
 }
 
-// ---------- Site drawing: upload the floor plan and mark the areas on it ----------
+// ---------- Drawings: one per floor ----------
+function Floors({ site, onClose }: { site: Site; onClose: () => void }) {
+  const { snap, run } = useOrg()
+  const floors = drawingsFor(snap, site.id)
+  const [editing, setEditing] = useState<Drawing | 'new' | null>(floors.length ? null : 'new')
+  const [removing, setRemoving] = useState<string | null>(null)
+  if (editing) return <DrawingEditor site={site} drawing={editing === 'new' ? null : editing} onClose={() => (floors.length || editing !== 'new' ? setEditing(null) : onClose())} />
+  const move = async (i: number, by: number) => {
+    const order = [...floors]; const [d] = order.splice(i, 1); order.splice(i + by, 0, d)
+    for (let k = 0; k < order.length; k++) if (order[k].sort !== k) await run('update_drawing', { p_drawing: order[k].id, p_name: null, p_image: null, p_h: null, p_sort: k })
+  }
+  return (
+    <Modal title={`Drawings: ${site.short_name}`} onClose={onClose}>
+      <p className="muted small">One drawing per floor or level. The site view opens on the busiest floor, with a tab for each showing what is happening there.</p>
+      <ol className="floorlist">{floors.map((d, i) => {
+        const areas = snap.zones.filter(z => z.drawing_id === d.id).length
+        return (
+          <li key={d.id}>
+            <Thumb drawing={d} />
+            <div><b>{d.name}</b><span className="muted small">{areas} area{areas === 1 ? '' : 's'} marked</span></div>
+            <div className="row">
+              <button className="btn sm" aria-label={`Move ${d.name} up`} disabled={i === 0} onClick={() => void move(i, -1)}>↑</button>
+              <button className="btn sm" aria-label={`Move ${d.name} down`} disabled={i === floors.length - 1} onClick={() => void move(i, 1)}>↓</button>
+              <button className="btn sm" onClick={() => setEditing(d)}>Edit</button>
+              {removing === d.id
+                ? <button className="btn sm danger" onClick={() => void run('delete_drawing', { p_drawing: d.id }, `${d.name} removed`).then(() => setRemoving(null))}>Confirm remove</button>
+                : <button className="btn sm danger" onClick={() => setRemoving(d.id)}>Remove</button>}
+            </div>
+          </li>
+        )
+      })}</ol>
+      {removing && <p className="note n-warn">Removing a floor takes its areas off the drawing. The areas, and their permits and reports, are kept.</p>}
+      <div className="row" style={{ justifyContent: 'space-between' }}><button className="btn" onClick={onClose}>Done</button><button className="btn pri" onClick={() => setEditing('new')}>Add a floor</button></div>
+    </Modal>
+  )
+}
+
+function Thumb({ drawing }: { drawing: Drawing }) {
+  const url = useDrawingImage(drawing)
+  return <span className="fl-thumb">{url && <img src={url} alt="" />}</span>
+}
+
+// ---------- One drawing: upload the floor plan and mark the areas on it ----------
 interface Box { id?: string; name: string; kind: ZoneKind; x: number; y: number; w: number; h: number }
 const AREA_KINDS: [ZoneKind, string][] = [['room', 'Work area'], ['clinical', 'Occupied by patients'], ['mri', 'MRI Zone 4'], ['plant', 'Plant'], ['route', 'Route or corridor'], ['external', 'External']]
 
-function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
+function DrawingEditor({ site, drawing, onClose }: { site: Site; drawing: Drawing | null; onClose: () => void }) {
   const { snap, run } = useOrg()
   const toast = useToast()
   const zones = snap.zones.filter(z => z.site_id === site.id)
-  const [image, setImage] = useState<string | null>(site.plan_image)
-  const [h, setH] = useState<number>(site.plan_h || 60)
-  const [boxes, setBoxes] = useState<Box[]>(zones.filter(z => z.w).map(z => ({ id: z.id, name: z.name, kind: z.kind, x: Number(z.x), y: Number(z.y), w: Number(z.w), h: Number(z.h) })))
+  const current = useDrawingImage(drawing)
+  const [name, setName] = useState(drawing?.name ?? (snap.drawings.some(d => d.site_id === site.id) ? '' : 'Ground floor'))
+  // A new upload; null keeps the drawing's current image.
+  const [image, setImage] = useState<string | null>(null)
+  const shown = image ?? current
+  const [h, setH] = useState<number>(Number(drawing?.plan_h) || 60)
+  const [boxes, setBoxes] = useState<Box[]>(zones.filter(z => drawing && z.drawing_id === drawing.id && z.w).map(z => ({ id: z.id, name: z.name, kind: z.kind, x: Number(z.x), y: Number(z.y), w: Number(z.w), h: Number(z.h) })))
   const [draft, setDraft] = useState<Box | null>(null)
   const [naming, setNaming] = useState<Box | null>(null)
   const [busy, setBusy] = useState(false)
@@ -235,22 +282,28 @@ function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
   const down = (e: RPE) => { if (naming) return; start.current = at(e); (e.target as Element).setPointerCapture?.(e.pointerId) }
   const move = (e: RPE) => { if (!start.current) return; const p = at(e), s0 = start.current; setDraft({ name: '', kind: 'room', x: Math.min(s0.x, p.x), y: Math.min(s0.y, p.y), w: Math.abs(p.x - s0.x), h: Math.abs(p.y - s0.y) }) }
   const up = () => { start.current = null; if (draft && draft.w > 1.5 && draft.h > 1.5) setNaming(draft); setDraft(null) }
-  const unplaced = zones.filter(z => !boxes.some(b => b.id === z.id))
+  const unplaced = zones.filter(z => !z.drawing_id && !boxes.some(b => b.id === z.id))
+  const elsewhere = zones.filter(z => z.drawing_id && z.drawing_id !== drawing?.id && !boxes.some(b => b.id === z.id))
 
   const save = async () => {
-    if (!image) return toast('Upload the drawing first.')
+    if (!shown) return toast('Upload the drawing first.')
+    if (name.trim().length < 1) return toast('Name this floor, for example Ground floor or Level 02.')
     setBusy(true)
-    await run('set_site_drawing', { p_site: site.id, p_image: image, p_h: h })
-    await run('set_site_plan', { p_site: site.id, p_w: 100, p_h: Math.round(h), p_zones: boxes.map(b => ({ name: b.name, kind: b.kind, x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2) })) })
-    for (const z of zones.filter(z => z.w && !boxes.some(b => b.id === z.id))) await run('clear_zone_area', { p_zone: z.id })
+    let id = drawing?.id
+    if (!id) id = await run<string>('add_drawing', { p_site: site.id, p_name: name, p_image: image, p_h: h })
+    else await run('update_drawing', { p_drawing: id, p_name: name, p_image: image, p_h: image ? h : null, p_sort: null })
+    if (!id) { setBusy(false); return }
+    await run('set_drawing_areas', { p_drawing: id, p_zones: boxes.map(b => ({ name: b.name, kind: b.kind, x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2) })) })
+    for (const z of zones.filter(z => drawing && z.drawing_id === drawing.id && !boxes.some(b => b.id === z.id))) await run('clear_zone_area', { p_zone: z.id })
     setBusy(false); toast('Drawing saved'); onClose()
   }
 
   return (
-    <Modal title={`Site drawing: ${site.short_name}`} onClose={onClose} wide>
+    <Modal title={drawing ? `${site.short_name}: ${drawing.name}` : `Add a floor: ${site.short_name}`} onClose={onClose} wide>
+      <Field id="dw-name" label="Floor or level"><input id="dw-name" value={name} onChange={e => setName(e.target.value)} placeholder="For example: Ground floor, Level 02, Roof" /></Field>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <p className="muted small" style={{ maxWidth: '60ch' }}>Upload the floor plan as a PDF or an image, then drag a box over each area people work in. Zoom in to mark small rooms accurately. Permits, people and reports will show on the drawing in those areas.</p>
-        <label className="btn"><input type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = '' }} />{image ? 'Replace drawing' : 'Upload drawing'}</label>
+        <label className="btn"><input type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = '' }} />{shown ? 'Replace drawing' : 'Upload drawing'}</label>
       </div>
       {reading && <div className="note n-info">{reading}</div>}
       {pdf && pdf.pages > 1 && (
@@ -259,11 +312,11 @@ function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
             {Array.from({ length: pdf.pages }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select>
           <span className="muted small">Areas you have marked stay where they are.</span></div>
       )}
-      {image ? (
+      {shown ? (
         <div className="editor">
           <ZoomFrame aspect={`100 / ${h}`} pan={false}>
           <div className="drawing-area editable" ref={area} style={{ aspectRatio: `100 / ${h}` }} onPointerDown={down} onPointerMove={move} onPointerUp={up}>
-            <img src={image} alt="Site drawing" draggable={false} />
+            <img src={shown} alt="Site drawing" draggable={false} />
             {[...boxes, ...(draft ? [draft] : []), ...(naming ? [naming] : [])].map((b, i) => (
               <div key={b.id ?? `n${i}`} className={`ebox k-${b.kind} ${b === draft || b === naming ? 'draft' : ''}`} style={{ left: `${b.x}%`, top: `${(b.y / h) * 100}%`, width: `${b.w}%`, height: `${(b.h / h) * 100}%` }}>
                 {b !== draft && b !== naming && <span>{b.name}<button aria-label={`Remove ${b.name}`} onPointerDown={e => e.stopPropagation()} onClick={() => setBoxes(bs => bs.filter(x => x !== b))}>×</button></span>}
@@ -271,12 +324,12 @@ function DrawingEditor({ site, onClose }: { site: Site; onClose: () => void }) {
             ))}
           </div>
           </ZoomFrame>
-          {naming && <AreaName box={naming} free={unplaced.map(z => z.name)} onCancel={() => setNaming(null)}
+          {naming && <AreaName box={naming} free={[...unplaced, ...elsewhere].map(z => z.name)} onCancel={() => setNaming(null)}
             onSave={b => { const z = zones.find(z => z.name === b.name); setBoxes(bs => [...bs.filter(x => x.name !== b.name), { ...b, id: z?.id }]); setNaming(null) }} />}
-          <p className="muted small">{boxes.length} area{boxes.length === 1 ? '' : 's'} marked.{unplaced.length ? ` Not on the drawing yet: ${unplaced.map(z => z.name).join(', ')}.` : ''}</p>
+          <p className="muted small">{boxes.length} area{boxes.length === 1 ? '' : 's'} marked.{unplaced.length ? ` Not on any drawing yet: ${unplaced.map(z => z.name).join(', ')}.` : ''}{elsewhere.length ? ` Naming an area after one on another floor moves it here.` : ''}</p>
         </div>
       ) : <div className="nodrawing"><b>No drawing yet</b><p className="muted">Upload the general arrangement drawing. A PDF from the architect is fine.</p></div>}
-      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn pri" disabled={busy || !image} onClick={() => void save()}>Save drawing</button></div>
+      <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Cancel</button><button className="btn pri" disabled={busy || !shown} onClick={() => void save()}>Save drawing</button></div>
     </Modal>
   )
 }

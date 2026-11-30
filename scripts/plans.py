@@ -266,7 +266,10 @@ def northgate():
     s.title_block('Northgate General: Ward 7 refurbishment', 'Level 02 GA', 'CB-NGH-A-GA-201', 'D')
     return s
 
-# ======================= Leeds Diagnostic Centre =======================
+# ======================= Leeds Diagnostic Centre: three floors =======================
+def leeds_shell(s, t=0.3):
+    for a in [(0, 0, 36, 0), (0, 20, 36, 20), (0, 0, 0, 20), (36, 0, 36, 20)]: s.wall(*a, t=t)
+
 def leeds():
     s = Sheet(48, 30, mb=9)
     s.frame()
@@ -274,19 +277,13 @@ def leeds():
     room(s, 0, 0, 16, 20, 'G.01', 'Ground floor MRI suite', '320 m²  ·  shell, RF cage to follow', top=True); mri(s, 8, 11); s.zone('Ground floor MRI suite', 0, 0, 16, 20, 'mri')
     room(s, 16, 0, 12, 20, 'G.02', 'Ground floor CT', top=True); ct(s, 22, 9.5); s.zone('Ground floor CT', 16, 0, 12, 20, 'room')
     room(s, 28, 0, 8, 8, 'G.03', 'Main switch room'); unit(s, 28.6, 0.5, 6.8, 1.0, 'LV SWITCHBOARD'); unit(s, 28.6, 6.0, 2.2, 1.5, 'DB-2'); s.zone('Main switch room', 28, 0, 8, 8, 'plant')
-    room(s, 28, 8, 8, 12, 'G.04', 'Stair and riser to first floor plant'); stair(s, 29, 16.4, 6, 2.8); s.zone('First floor plant', 28, 8, 8, 12, 'plant')
-    # roof deck inset
-    s.rect(38.5, 0, 9.5, 20, 'url(#hatch)', INK, 0.04, '0.5 0.2')
-    s.text(43.25, -0.6, 'INSET: LEVEL 03 ROOF', 0.3, 700, SOFT)
-    unit(s, 39.5, 2, 3.5, 5, 'AHU 01'); unit(s, 44, 2, 3, 3, 'CHILLER'); unit(s, 39.5, 9, 7.5, 2.4, 'MEWP ACCESS')
-    s.room_label(38.5, 12, 9.5, 8, 'R.01', 'Roof plant deck', '190 m²  ·  edge protection')
-    s.zone('Roof plant deck', 38.5, 0, 9.5, 20, 'plant')
-    for a in [(0, 0, 36, 0), (0, 20, 36, 20), (0, 0, 0, 20), (36, 0, 36, 20)]: s.wall(*a, t=0.3)
+    room(s, 28, 8, 8, 12, 'G.04', 'Stair and riser'); stair(s, 29, 16.4, 6, 2.8)
+    leeds_shell(s)
     for a in [(16, 0, 16, 20), (28, 0, 28, 20), (28, 8, 36, 8)]: s.wall(*a, t=0.2)
     for d in [(6, 20, 'h', 1.8, 0.3, -1), (20, 20, 'h', 1.8, 0.3, -1), (16, 16, 'v', 1.2, 0.2, 1), (31, 8, 'h', 1.0, 0.2, 1), (30, 20, 'h', 1.0, 0.3, -1)]:
         x, y, side, w, t, sw = d; s.door(x, y, side, w, t, sw)
     for a in [(18, 0, 26, 0), (0, 3, 0, 16)]: s.window(*a)
-    # external works
+    s.rect(38.5, 0, 9.5, 20, 'url(#hatch)', SOFT, 0.03, '0.5 0.2'); s.text(43.25, 10.2, 'MATERIALS LAYDOWN', 0.34, 700, SOFT)
     s.rect(-1.5, 22, 50, 8, 'url(#tarmac)', SOFT, 0.02); s.zone('External works', -1.5, 22, 50, 8, 'external')
     s.line(-1.5, 29.4, 48.5, 29.4, 0.06, '#b45f00', '0.5 0.25'); s.text(48.3, 29.1, 'SITE HOARDING', 0.28, 700, '#b45f00', 'end')
     unit(s, 1, 23.5, 6, 2.6, 'WELFARE'); unit(s, 8, 23.5, 6, 2.6, 'SITE OFFICE'); unit(s, 15, 23.5, 3, 2.6, 'DRYING')
@@ -294,7 +291,54 @@ def leeds():
     s.rect(39, 23, 8, 5, 'none', '#b45f00', 0.04, '0.4 0.2'); s.text(43, 25.7, 'CRANE PAD', 0.3, 700, '#b45f00')
     s.north(s.w + 2.6, -3.2); s.scale_bar(0, s.h + 2.4)
     s.text(0, s.h + 1.6, 'GROUND FLOOR AND SITE GENERAL ARRANGEMENT', 0.5, 700, INK, 'start', spacing=0.04)
-    s.title_block('Leeds Diagnostic Centre', 'Ground floor and site GA', 'CB-LDC-A-GA-001', 'F')
+    s.title_block('Leeds Diagnostic Centre', 'Ground floor and site GA', 'CB-LDC-A-GA-100', 'F')
+    return s
+
+def leeds_first():
+    s = Sheet(36, 20, mb=9)
+    s.frame()
+    s.grid([0, 8, 16, 22, 28, 36], [0, 10, 20])
+    room(s, 0, 0, 14, 20, 'F.01', 'Staff offices', top=True)
+    for i in range(3):
+        for j in range(2): s.rect(1 + i * 4.2, 6 + j * 6, 3.2, 1.6, PAPER, SOFT, 0.02)
+    s.zone('First floor offices', 0, 0, 14, 20, 'room')
+    room(s, 14, 0, 14, 12, 'F.02', 'Reporting room')
+    for i in range(4): s.rect(15 + i * 3.2, 1, 2.6, 1.2, PAPER, SOFT, 0.02)
+    room(s, 14, 12, 14, 8, 'F.03', 'Landing and stair'); stair(s, 15, 16.4, 6, 2.8)
+    room(s, 28, 0, 8, 20, 'F.04', 'First floor plant', '160 m²  ·  live services', top=True)
+    unit(s, 28.6, 4, 6.8, 3, 'AHU 02'); unit(s, 28.6, 8.5, 3, 3, 'CHILLER'); unit(s, 32.2, 8.5, 3.2, 3, 'MRI CHILLER'); unit(s, 28.6, 13, 6.8, 2, 'RISER')
+    s.zone('First floor plant', 28, 0, 8, 20, 'plant')
+    leeds_shell(s)
+    for a in [(14, 0, 14, 20), (28, 0, 28, 20), (14, 12, 28, 12)]: s.wall(*a, t=0.2)
+    for d in [(14, 14, 'v', 1.0, 0.2, -1), (20, 12, 'h', 1.0, 0.2, -1), (28, 17, 'v', 1.2, 0.2, 1)]:
+        x, y, side, w, t, sw = d; s.door(x, y, side, w, t, sw)
+    for a in [(2, 0, 12, 0), (16, 0, 26, 0), (0, 3, 0, 17)]: s.window(*a)
+    s.north(s.w + 2.6, -3.2); s.scale_bar(0, s.h + 2.4)
+    s.text(0, s.h + 1.6, 'FIRST FLOOR GENERAL ARRANGEMENT', 0.5, 700, INK, 'start', spacing=0.04)
+    s.title_block('Leeds Diagnostic Centre', 'First floor GA', 'CB-LDC-A-GA-101', 'D')
+    return s
+
+def leeds_roof():
+    s = Sheet(36, 20, mb=9)
+    s.frame()
+    s.grid([0, 8, 16, 22, 28, 36], [0, 10, 20])
+    s.rect(0, 0, 36, 20, '#fafafa', 'none', 0)
+    for x in (4, 10): s.rect(x, 7, 3, 6, PAPER, SOFT, 0.025); s.line(x, 7, x + 3, 13, 0.012, FAINT)
+    s.text(8.5, 15, 'ROOFLIGHTS', 0.28, 600, SOFT)
+    for x in (4, 12, 19):
+        s.add(f'<path d="M{s.X(x)} {s.Y(3)} v2.2 l-0.25 -0.4 m0.25 0.4 l0.25 -0.4" fill="none" stroke="{SOFT}" stroke-width="0.03"/>')
+    s.text(12, 2.4, 'FALLS TO OUTLETS', 0.26, 600, SOFT)
+    s.room_label(0, 0, 22, 20, 'R.01', 'Membrane roof', '440 m²  ·  no access without permit')
+    s.rect(22.6, 0.6, 12.8, 18.8, 'url(#hatch)', 'none', 0)
+    unit(s, 24, 2, 5, 6, 'AHU 01'); unit(s, 30, 2, 4, 4, 'CHILLER'); unit(s, 30, 7, 4, 2.4, 'CONDENSERS')
+    s.room_label(22, 9.6, 14, 8, 'R.02', 'Roof plant deck', '210 m²  ·  edge protection')
+    s.zone('Roof plant deck', 22, 0, 14, 20, 'plant')
+    s.rect(0.5, 0.5, 35, 19, 'none', '#b45f00', 0.06, '0.6 0.25'); s.text(35.3, 19.0, 'TEMPORARY EDGE PROTECTION', 0.26, 700, '#b45f00', 'end')
+    s.rect(36.2, 6, 3.4, 5, 'none', INK, 0.04, '0.3 0.15'); s.text(37.9, 8.7, 'MEWP', 0.28, 700); s.text(37.9, 9.2, 'ACCESS', 0.26, 600, SOFT)
+    leeds_shell(s, 0.45)
+    s.north(s.w + 2.6, -3.2); s.scale_bar(0, s.h + 2.4)
+    s.text(0, s.h + 1.6, 'ROOF PLAN', 0.5, 700, INK, 'start', spacing=0.04)
+    s.title_block('Leeds Diagnostic Centre', 'Roof plan', 'CB-LDC-A-GA-102', 'C')
     return s
 
 
@@ -302,8 +346,13 @@ if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__))
     out = os.path.join(here, '..', 'public', 'plans')
     os.makedirs(out, exist_ok=True)
-    for key, fn in (('leeds', leeds), ('northgate', northgate), ('riverside', riverside)):
+    # site variable in demo.sql, drawing name, file, generator
+    sheets = [
+        ('ldc', 'Ground floor', 'leeds', leeds), ('ldc', 'First floor', 'leeds-first', leeds_first), ('ldc', 'Roof', 'leeds-roof', leeds_roof),
+        ('ngh', 'Level 02', 'northgate', northgate),
+        ('rcc', 'Ground floor', 'riverside', riverside),
+    ]
+    for site, name, key, fn in sheets:
         s = fn()
         open(os.path.join(out, key + '.svg'), 'w').write(s.svg())
-        print(f'-- {key}: plan_w 100, plan_h {round(100 * s.SH / s.SW, 2)}')
-        print(json.dumps(s.zones))
+        print(json.dumps({'site': site, 'name': name, 'image': f'/plans/{key}.svg', 'h': round(100 * s.SH / s.SW, 2), 'zones': s.zones}))

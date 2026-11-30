@@ -361,6 +361,25 @@ button.area:hover{border-color:rgba(18,21,23,.55);background-color:rgba(255,196,
 .zoomctl span{display:grid;place-items:center;min-width:56px;font-size:13px;font-weight:600;color:#121517;border-right:1px solid var(--line-2)}
 .pdfpages{gap:10px}
 
+/* Floors */
+.floortabs{display:flex;gap:0;border-bottom:2px solid var(--ink);overflow-x:auto;scrollbar-width:none}
+.floortabs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 18px 9px;border:0;border-right:1px solid var(--line);background:var(--surface);cursor:pointer;font:inherit;color:var(--muted);text-align:left;white-space:nowrap}
+.floortabs button:hover{color:var(--ink);background:var(--raise)}
+.floortabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+.floortabs b{font-family:var(--display);font-size:18px;font-weight:600;color:inherit}
+.fcounts{display:flex;gap:8px;font-size:12.5px}
+.fcounts .c-live{color:#B98900} .fcounts .c-wait{color:var(--warn)} .fcounts .c-flag{color:var(--bad);font-weight:700}
+.floortabs button[aria-selected="true"] .c-live{color:var(--hivis)} .floortabs button[aria-selected="true"] .c-wait{color:#F2B45A} .floortabs button[aria-selected="true"] .c-flag{color:#FF8A80}
+.floortabs + .drawing{border-top:0}
+.offdrawing{color:var(--muted)}
+.linkish{border:0;background:none;padding:0;font:inherit;color:var(--ink);font-weight:600;text-decoration:underline;cursor:pointer}
+.loadingdrawing{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.floorlist{list-style:none;margin:0;padding:0}
+.floorlist li{display:grid;grid-template-columns:96px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.floorlist li > div:nth-child(2){display:flex;flex-direction:column;gap:2px}
+.fl-thumb{width:96px;aspect-ratio:4/3;border:1px solid var(--line);background:#fff;display:block;overflow:hidden}
+.fl-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+
 /* Drawing editor */
 .editor{display:flex;flex-direction:column;gap:12px}
 .drawing-area.editable{cursor:crosshair;border:1px solid var(--line-2);touch-action:none}
@@ -518,6 +537,9 @@ button.tickbox:hover{background:var(--hivis)}
   .stats dd{font-size:32px}
     .ptag em{display:none}
   .pin-name{display:none}
+  .floorlist li{grid-template-columns:64px 1fr}
+  .floorlist li > .row{grid-column:1 / -1}
+  .fl-thumb{width:64px}
   .tile{border-bottom:1px solid var(--line)}
   .card{padding:18px 16px} .card-h{margin:-18px -16px 14px;padding:12px 16px}
   .tablewrap,.alerts,.feed,.kv{margin-left:-16px;margin-right:-16px}

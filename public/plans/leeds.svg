@@ -67,9 +67,7 @@
 <text x="34.7" y="11.87" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">DB-2</text>
 <text x="37.0" y="18.55" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">G.04</text>
 <text x="37.0" y="19.15" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">STAIR AND RISER</text>
-<text x="37.0" y="19.7" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">TO FIRST FLOOR</text>
-<text x="37.0" y="20.25" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">PLANT</text>
-<text x="37.0" y="20.85" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">96 m²</text>
+<text x="37.0" y="19.75" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">96 m²</text>
 <rect x="34" y="21.4" width="6" height="2.8" rx="0" fill="#ffffff" stroke="#1c1f21" stroke-width="0.03"/>
 <line x1="34.6" y1="21.4" x2="34.6" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
 <line x1="35.2" y1="21.4" x2="35.2" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
@@ -82,20 +80,6 @@
 <line x1="39.4" y1="21.4" x2="39.4" y2="24.2" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
 <line x1="34.2" y1="22.8" x2="39.7" y2="22.8" stroke="#1c1f21" stroke-width="0.02" stroke-linecap="butt"/>
 <path d="M39.7 22.65 l0.25 0.15 l-0.25 0.15" fill="none" stroke="#1c1f21" stroke-width="0.02"/>
-<rect x="43.5" y="5" width="9.5" height="20" rx="0" fill="url(#hatch)" stroke="#1c1f21" stroke-width="0.04" stroke-dasharray="0.5 0.2"/>
-<text x="48.25" y="4.4" font-size="0.3" font-weight="700" fill="#5f6468" text-anchor="middle">INSET: LEVEL 03 ROOF</text>
-<rect x="44.5" y="7" width="3.5" height="5" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
-<line x1="44.5" y1="7" x2="48.0" y2="12" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
-<text x="46.25" y="9.62" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">AHU 01</text>
-<rect x="49" y="7" width="3" height="3" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
-<line x1="49" y1="7" x2="52" y2="10" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
-<text x="50.5" y="8.62" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">CHILLER</text>
-<rect x="44.5" y="14" width="7.5" height="2.4" rx="0" fill="#f3f4f4" stroke="#1c1f21" stroke-width="0.03"/>
-<line x1="44.5" y1="14" x2="52.0" y2="16.4" stroke="#a7abad" stroke-width="0.012" stroke-linecap="butt"/>
-<text x="48.25" y="15.32" font-size="0.3" font-weight="600" fill="#5f6468" text-anchor="middle">MEWP ACCESS</text>
-<text x="48.25" y="20.55" font-size="0.34" font-weight="500" fill="#5f6468" text-anchor="middle" letter-spacing="0.02">R.01</text>
-<text x="48.25" y="21.15" font-size="0.44" font-weight="600" fill="#1c1f21" text-anchor="middle" letter-spacing="0.03">ROOF PLANT DECK</text>
-<text x="48.25" y="21.75" font-size="0.32" font-weight="400" fill="#5f6468" text-anchor="middle">190 m²  ·  edge protection</text>
 <rect x="4.85" y="4.85" width="36.3" height="0.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
 <rect x="4.85" y="24.85" width="36.3" height="0.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
 <rect x="4.85" y="4.85" width="0.3" height="20.3" fill="url(#poche)" stroke="#1c1f21" stroke-width="0.025"/>
@@ -122,6 +106,8 @@
 <line x1="23" y1="5" x2="31" y2="5" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
 <rect x="4.85" y="8" width="0.3" height="13" fill="#ffffff" stroke="#1c1f21" stroke-width="0.02"/>
 <line x1="5" y1="8" x2="5" y2="21" stroke="#1c1f21" stroke-width="0.015" stroke-linecap="butt"/>
+<rect x="43.5" y="5" width="9.5" height="20" rx="0" fill="url(#hatch)" stroke="#5f6468" stroke-width="0.03" stroke-dasharray="0.5 0.2"/>
+<text x="48.25" y="15.2" font-size="0.34" font-weight="700" fill="#5f6468" text-anchor="middle">MATERIALS LAYDOWN</text>
 <rect x="3.5" y="27" width="50" height="8" rx="0" fill="url(#tarmac)" stroke="#5f6468" stroke-width="0.02"/>
 <line x1="3.5" y1="34.4" x2="53.5" y2="34.4" stroke="#b45f00" stroke-width="0.06" stroke-linecap="butt" stroke-dasharray="0.5 0.25"/>
 <text x="53.3" y="34.1" font-size="0.28" font-weight="700" fill="#b45f00" text-anchor="end">SITE HOARDING</text>
@@ -175,7 +161,7 @@
 <text x="34.7" y="39.85" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">CONTRACTOR</text>
 <text x="34.7" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">Calder Build Ltd</text>
 <text x="43.9" y="39.85" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">DRAWING NO.</text>
-<text x="43.9" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">CB-LDC-A-GA-001</text>
+<text x="43.9" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">CB-LDC-A-GA-100</text>
 <text x="50.1" y="39.85" font-size="0.26" font-weight="600" fill="#5f6468" text-anchor="start" letter-spacing="0.04">REV  ·  SCALE</text>
 <text x="50.1" y="40.5" font-size="0.4" font-weight="600" fill="#1c1f21" text-anchor="start">F · 1:100 @ A1</text>
 </svg>

@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { useOrg } from '@/app/session'
 import { minsTo, nextStep, tm } from '@/lib/derive'
-import type { Permit, Site, Zone } from '@/lib/types'
+import type { Drawing, Permit, Site, Zone } from '@/lib/types'
+import { drawingsFor, useDrawingImage } from '@/lib/drawings'
 import { ZoomFrame } from '@/ui/Zoom'
 
 // Short codes as they appear on a permit board in the site office.
@@ -20,27 +21,28 @@ export function zoneStates(siteId: string): (snap: ReturnType<typeof useOrg>['sn
   }))
 }
 
-// The customer's own drawing, with what is happening pinned to each marked area.
-export function SitePlan({ site, selected, onSelect, compact = false }: { site: Site; selected?: string | null; onSelect?: (zoneId: string | null) => void; compact?: boolean }) {
+// One floor's drawing, with what is happening pinned to each marked area.
+export function SitePlan({ site, drawing, selected, onSelect, compact = false }: { site: Site; drawing?: Drawing; selected?: string | null; onSelect?: (zoneId: string | null) => void; compact?: boolean }) {
   const { snap, can } = useOrg()
+  const image = useDrawingImage(drawing)
   const all = zoneStates(site.id)(snap)
-  const states = all.filter(s => s.zone.w)
+  const states = all.filter(s => drawing && s.zone.drawing_id === drawing.id && s.zone.w)
   const typeKey = (p: Permit) => snap.permit_types.find(t => t.id === p.type_id)?.key ?? ''
-  const W = site.plan_w || 100, H = site.plan_h || 60
+  const W = 100, H = Number(drawing?.plan_h) || 60
   const pos = (z: Zone): CSSProperties => ({ left: `${(Number(z.x) / W) * 100}%`, top: `${(Number(z.y) / H) * 100}%`, width: `${(Number(z.w) / W) * 100}%`, height: `${(Number(z.h) / H) * 100}%` })
 
-  if (!site.plan_image) return compact ? <div className="nodrawing compact">No drawing yet</div> : (
+  if (!drawing) return compact ? <div className="nodrawing compact">No drawing yet</div> : (
     <div className="nodrawing">
       <b>No site drawing yet</b>
-      <p className="muted">Upload the site's floor plan and mark the areas on it. Permits, people and reports then show where they are.</p>
-      {can.manage && <Link className="btn pri" to="/settings">Add the drawing</Link>}
+      <p className="muted">Upload the floor plans and mark the areas on them. Permits, people and reports then show where they are.</p>
+      {can.manage && <Link className="btn pri" to="/settings">Add a drawing</Link>}
       <AreaList states={all} onSelect={onSelect} />
     </div>
   )
 
   const area = (
       <div className="drawing-area" style={{ aspectRatio: `${W} / ${H}` }}>
-        <img src={site.plan_image} alt={`Drawing of ${site.name}`} draggable={false} />
+        {image ? <img src={image} alt={`${drawing.name}, ${site.name}`} draggable={false} /> : <span className="loadingdrawing">Loading drawing</span>}
         {states.map(({ zone, live, pending, people, incidents }) => {
           const hot = live.some(p => typeKey(p) === 'hot')
           const busy = live.length + pending.length + people + incidents > 0
@@ -90,6 +92,34 @@ export function PlanKey() {
       <span><i className="headcount"><Person />2</i>People working there</span>
       <span><i className="flag">!</i>Open report</span>
       <span className="muted">Select an area for detail</span>
+    </div>
+  )
+}
+
+// Floor tabs, each with what is happening on that floor, so activity elsewhere is never hidden.
+export function FloorTabs({ site, current, onChange }: { site: Site; current?: string; onChange: (id: string) => void }) {
+  const { snap } = useOrg()
+  const floors = drawingsFor(snap, site.id)
+  if (floors.length < 2) return null
+  const states = zoneStates(site.id)(snap)
+  return (
+    <div className="floortabs" role="tablist" aria-label="Floors">
+      {floors.map(d => {
+        const zs = states.filter(s => s.zone.drawing_id === d.id)
+        const people = zs.reduce((n, s) => n + s.people, 0), live = zs.reduce((n, s) => n + s.live.length, 0)
+        const wait = zs.reduce((n, s) => n + s.pending.length, 0), flags = zs.reduce((n, s) => n + s.incidents, 0)
+        return (
+          <button key={d.id} role="tab" aria-selected={d.id === current} onClick={() => onChange(d.id)}>
+            <b>{d.name}</b>
+            <span className="fcounts">
+              <span title="People">{people} here</span>
+              {live > 0 && <span className="c-live" title="Live permits">{live} live</span>}
+              {wait > 0 && <span className="c-wait" title="Waiting for sign-off">{wait} to sign</span>}
+              {flags > 0 && <span className="c-flag" title="Open reports">{flags} !</span>}
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

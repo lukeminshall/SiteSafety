@@ -6,7 +6,8 @@ import type { Site } from '@/lib/types'
 import { Empty, Pill } from '@/ui'
 import { NewPermit, PermitModal } from './Permits'
 import { Report } from './Incidents'
-import { CODE, PlanKey, SitePlan, zoneStates } from './SitePlan'
+import { CODE, FloorTabs, PlanKey, SitePlan, zoneStates } from './SitePlan'
+import { drawingsFor } from '@/lib/drawings'
 
 export const KIND = { build: 'New build', live: 'Live clinical', both: 'Build in a live setting' } as const
 
@@ -26,6 +27,20 @@ export function Overview() {
 function SiteBoard({ site }: { site: Site }) {
   const { snap, can } = useOrg()
   const [zoneId, setZoneId] = useState<string | null>(null)
+  const floors = drawingsFor(snap, site.id)
+  // Open on the floor with the most going on.
+  const [floorId, setFloorId] = useState<string | undefined>(() => {
+    const busy = (id: string) => zoneStates(site.id)(snap).filter(z => z.zone.drawing_id === id).reduce((n, z) => n + z.people + z.live.length * 3 + z.pending.length * 2 + z.incidents * 3, 0)
+    return [...floors].sort((a, b) => busy(b.id) - busy(a.id) || a.sort - b.sort)[0]?.id
+  })
+  const floor = floors.find(f => f.id === floorId) ?? floors[0]
+  // Areas with people or permits that are not on any drawing still need to be seen.
+  const offDrawing = zoneStates(site.id)(snap).filter(z => !z.zone.drawing_id && z.people + z.live.length + z.pending.length + z.incidents > 0)
+  const selectZone = (id: string | null) => {
+    setZoneId(id)
+    const z = snap.zones.find(x => x.id === id)
+    if (z?.drawing_id && z.drawing_id !== floor?.id) setFloorId(z.drawing_id)
+  }
   const [permit, setPermit] = useState<string | null>(null)
   const [raise, setRaise] = useState<string | null | false>(false)
   const [report, setReport] = useState<string | null | false>(false)
@@ -54,7 +69,11 @@ function SiteBoard({ site }: { site: Site }) {
 
       <div className="board-main">
         <section className="plan-wrap" aria-label="Site plan">
-          <SitePlan site={site} selected={zoneId} onSelect={setZoneId} />
+          <FloorTabs site={site} current={floor?.id} onChange={id => { setFloorId(id); setZoneId(null) }} />
+          <SitePlan key={floor?.id} site={site} drawing={floor} selected={zoneId} onSelect={selectZone} />
+          {offDrawing.length > 0 && (
+            <p className="offdrawing small">Not on a drawing: {offDrawing.map((z, i) => <span key={z.zone.id}>{i > 0 && ', '}<button className="linkish" onClick={() => setZoneId(z.zone.id)}>{z.zone.name}</button> ({z.people} here)</span>)}</p>
+          )}
           <PlanKey />
         </section>
         <aside className="inspector">
@@ -95,14 +114,14 @@ function ZonePanel({ siteId, zoneId, onClose, onPermit, onRaise, onReport }: { s
   return (
     <div className="zonepanel">
       <div className="zp-head">
-        <div><p className="kicker">Zone</p><h2>{zone.name}</h2></div>
+        <div><p className="kicker">{snap.drawings.find(d => d.id === zone.drawing_id)?.name ?? 'Not on a drawing'}</p><h2>{zone.name}</h2></div>
         <button className="x" onClick={onClose} aria-label="Back to the site">×</button>
       </div>
       {zone.kind === 'clinical' && <p className="note n-ok">Occupied by patients. No work here without a live clinical area permit.</p>}
       {zone.kind === 'mri' && <p className="note n-info">MRI Zone 4. The magnet is always on: nothing ferrous past the line.</p>}
 
       <h3>Permits</h3>
-      {live.length + pending.length === 0 && <Empty>No permits in this zone.</Empty>}
+      {live.length + pending.length === 0 && <Empty>No permits in this area.</Empty>}
       <ul className="plist">
         {live.map(p => { const m = p.valid_to ? minsTo(p.valid_to) : 0; return (
           <li key={p.id}><button onClick={() => onPermit(p.id)}>
@@ -119,7 +138,7 @@ function ZonePanel({ siteId, zoneId, onClose, onPermit, onRaise, onReport }: { s
       </ul>
 
       <h3>People here <span className="muted num">{people.length}</span></h3>
-      {people.length === 0 ? <Empty>Nobody signed in to this zone.</Empty> : (
+      {people.length === 0 ? <Empty>Nobody signed in to this area.</Empty> : (
         <ul className="peoplelist">{people.map(({ a, w }) => (
           <li key={a.id}><span className="initials">{w!.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</span><span><b>{w!.name}</b><br /><span className="muted small">{w!.trade}, {w!.company}</span></span><time className="num muted small">{tm(a.signed_in_at)}</time></li>
         ))}</ul>
@@ -131,7 +150,7 @@ function ZonePanel({ siteId, zoneId, onClose, onPermit, onRaise, onReport }: { s
       </>}
 
       {(onRaise || onReport) && <div className="zp-actions">
-        {onRaise && <button className="btn pri" onClick={onRaise}>Permit for this zone</button>}
+        {onRaise && <button className="btn pri" onClick={onRaise}>Permit for this area</button>}
         {onReport && <button className="btn" onClick={onReport}>Report something here</button>}
       </div>}
     </div>
@@ -181,7 +200,10 @@ function AllSites({ sites }: { sites: Site[] }) {
           return (
             <button key={s.id} className="sitetile" onClick={() => setSiteId(s.id)} style={{ ['--site' as string]: s.colour }}>
               <span className="st-head"><b>{s.short_name}</b><span className="muted small">{KIND[s.kind]}</span></span>
-              <SitePlan site={s} compact />
+              {(() => { const fl = drawingsFor(snap, s.id); return <>
+                <SitePlan site={s} drawing={fl[0]} compact />
+                {fl.length > 1 && <span className="muted small">{fl.length} floors: {fl.map(f => f.name).join(', ')}</span>}
+              </> })()}
               <span className="st-foot"><span><b className="num">{n}</b> on site</span><span><b className="num">{lv}</b> live</span><span className={sign ? 'warn' : ''}><b className="num">{sign}</b> to sign</span></span>
             </button>
           )

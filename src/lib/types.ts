@@ -7,10 +7,11 @@ export interface OrgSummary { id: string; name: string; role: Role }
 export interface Site {
   id: string; org_id: string; name: string; short_name: string; kind: SiteKind; summary: string | null
   manager_name: string | null; phase: string | null; progress: number; colour: string; gate_token: string; active: boolean
-  plan_w: number; plan_h: number; plan_image: string | null
+  plan_w: number; plan_h: number
 }
+export interface Drawing { id: string; site_id: string; name: string; sort: number; plan_h: number; updated_at: string; image: string | null }
 export type ZoneKind = 'room' | 'clinical' | 'mri' | 'plant' | 'external' | 'route'
-export interface Zone { id: string; site_id: string; name: string; x: number | null; y: number | null; w: number | null; h: number | null; kind: ZoneKind }
+export interface Zone { id: string; site_id: string; name: string; x: number | null; y: number | null; w: number | null; h: number | null; kind: ZoneKind; drawing_id: string | null }
 export interface Approver { id: string; site_id: string; role: string; user_id: string; display_name: string; email: string | null }
 export interface Member { org_id: string; user_id: string; name: string; email: string | null; role: Role }
 export interface Invite { code: string; role: Role; label: string | null; expires_at: string }
@@ -43,7 +44,7 @@ export interface Snapshot {
   now: string
   org: { id: string; name: string }
   me: { user_id: string; role: Role; name: string; approver_for: { site_id: string; role: string }[] }
-  sites: Site[]; zones: Zone[]; approvers: Approver[]; members: Member[]; invites: Invite[]
+  sites: Site[]; drawings: Drawing[]; zones: Zone[]; approvers: Approver[]; members: Member[]; invites: Invite[]
   permit_types: PermitType[]; permits: Permit[]; permit_approvals: PermitApproval[]
   workers: Worker[]; inductions: Induction[]; attendance: Attendance[]
   inspection_templates: InspectionTemplate[]; inspections: Inspection[]; recent_inspections: Inspection[]
@@ -58,7 +59,7 @@ export interface GateInfo {
   org: string
   rules: string[]
   questions: { id: string; question: string; options: string[] }[]
-  zones: { id: string; name: string }[]
+  zones: { id: string; name: string; floor: string | null }[]
   rams: { ref: string; title: string; trade: string; revision: string }[]
 }
 export interface GatePass { error?: string; pass_code: string; signed_in_at: string; name: string; company: string; trade: string; site: string; inducted_before: boolean; card_days_left: number }

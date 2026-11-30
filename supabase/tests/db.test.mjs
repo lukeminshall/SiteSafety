@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const file = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const db = new PGlite();
 await db.exec(file('../local.sql'));
-for (const m of ['001_init.sql', '002_site_plan.sql', '003_site_drawings.sql']) await db.exec(file('../migrations/' + m));
+for (const m of ['001_init.sql', '002_site_plan.sql', '003_site_drawings.sql', '004_drawings_per_floor.sql']) await db.exec(file('../migrations/' + m));
 await db.exec(file('../demo.sql'));
 
 let fails = 0;
@@ -148,21 +148,43 @@ ok('people on site are placed in zones', s3.attendance.filter(a => !a.signed_out
 const rtoken = (await db.query(`select gate_token from public.sites where id = $1`, [rccSite.id])).rows[0].gate_token;
 const rinfo = (await one(null, `select public.gate_info($1) as j`, [rtoken])).j;
 ok('gate offers work zones but not occupied clinical areas', rinfo.zones.length > 0 && !rinfo.zones.some(z => /occupied/i.test(z.name)));
-ok('supervisor cannot change a site plan', await throws('u_sup', `select public.set_site_plan($1, 100, 60, '[]'::jsonb)`, [rccSite.id], 'not-allowed'));
-await as('u_admin', `select public.set_site_plan($1, 100, 60, $2::jsonb)`, [rccSite.id, JSON.stringify([{ name: 'Quench pipe route', x: 66, y: 37, w: 10, h: 2, kind: 'route' }])]);
+const rccGround = s3.drawings.find(d => d.site_id === rccSite.id);
+ok('supervisor cannot mark areas', await throws('u_sup', `select public.set_drawing_areas($1, '[]'::jsonb)`, [rccGround.id], 'not-allowed'));
+await as('u_admin', `select public.set_drawing_areas($1, $2::jsonb)`, [rccGround.id, JSON.stringify([{ name: 'Quench pipe route', x: 66, y: 37, w: 10, h: 2, kind: 'route' }])]);
 ok('admin can add a zone to the plan', (await snap('u_admin')).zones.some(z => z.name === 'Quench pipe route'));
 const zr = (await one('u_sup', `select public.report_incident($1, 'Near miss', 'Ladder footed on a wet floor', false, false, 'MRI scan room') as r`, [rccSite.id])).r;
 ok('incidents can be pinned to a zone', (await one('u_admin', `select zone from public.incidents where ref = $1`, [zr])).zone === 'MRI scan room');
 
-// --- Site drawings --------------------------------------------------------
-ok('demo sites carry a drawing', (await snap('u_admin')).sites.every(x => x.plan_image && x.plan_image.startsWith('/plans/')));
-ok('supervisor cannot change a drawing', await throws('u_sup', `select public.set_site_drawing($1, null, 60)`, [rccSite.id], 'not-allowed'));
-ok('drawings must be images', await throws('u_admin', `select public.set_site_drawing($1, 'javascript:alert(1)', 60)`, [rccSite.id], 'drawing-format'));
-await as('u_admin', `select public.set_site_drawing($1, 'data:image/png;base64,iVBORw0KGgo=', 62.5)`, [rccSite.id]);
-ok('admin can upload a drawing', (await snap('u_admin')).sites.find(x => x.id === rccSite.id).plan_h === 63);
-const qz = (await snap('u_admin')).zones.find(z => z.name === 'Quench pipe route');
-await as('u_admin', `select public.clear_zone_area($1)`, [qz.id]);
-ok('an area can be taken off the drawing and the zone kept', (await snap('u_admin')).zones.find(z => z.id === qz.id).w === null);
+// --- Drawings per floor ---------------------------------------------------
+let s4 = await snap('u_admin');
+const ldcSite = s4.sites.find(x => x.short_name === 'Leeds');
+const leedsFloors = s4.drawings.filter(d => d.site_id === ldcSite.id).sort((a, b) => a.sort - b.sort).map(d => d.name);
+ok('Leeds has three floors in order', JSON.stringify(leedsFloors) === JSON.stringify(['Ground floor', 'First floor', 'Roof']));
+ok('every placed demo area sits on a drawing of its own site', s4.zones.filter(z => z.w).every(z => s4.drawings.some(d => d.id === z.drawing_id && d.site_id === z.site_id)));
+ok('snapshot leaves out site image data', s4.sites.every(x => !('plan_image' in x)));
+const big = 'data:image/png;base64,' + 'A'.repeat(5000);
+const fl = (await one('u_admin', `select public.add_drawing($1, 'Level 01', $2, 70.7) as id`, [rccSite.id, big])).id;
+s4 = await snap('u_admin');
+ok('admin adds a floor, and its image data stays out of the snapshot', s4.drawings.find(d => d.id === fl)?.image === null);
+ok('image data comes from drawing_image()', (await one('u_admin', `select public.drawing_image($1) as i`, [fl])).i === big);
+ok('outsiders cannot read a drawing image', (await one('u_other', `select public.drawing_image($1) as i`, [fl])).i === null);
+ok('supervisor cannot add a floor', await throws('u_sup', `select public.add_drawing($1, 'X', $2, 60)`, [rccSite.id, big], 'not-allowed'));
+ok('drawings must be images', await throws('u_admin', `select public.add_drawing($1, 'X', 'javascript:alert(1)', 60)`, [rccSite.id], 'drawing-format'));
+await as('u_admin', `select public.set_drawing_areas($1, $2::jsonb)`, [fl, JSON.stringify([{ name: 'Quench pipe route', x: 10, y: 10, w: 20, h: 5, kind: 'route' }, { name: 'Level 01 corridor', x: 30, y: 30, w: 40, h: 6, kind: 'route' }])]);
+s4 = await snap('u_admin');
+ok('an area named after a zone on another floor moves to this floor', s4.zones.find(z => z.name === 'Quench pipe route').drawing_id === fl);
+ok('a new area name creates a zone on this floor', s4.zones.find(z => z.name === 'Level 01 corridor')?.drawing_id === fl);
+await as('u_admin', `select public.update_drawing($1, 'Level 01 (MRI plant)', null, null, 5)`, [fl]);
+s4 = await snap('u_admin');
+ok('a floor can be renamed and reordered without touching its image', s4.drawings.find(d => d.id === fl).name === 'Level 01 (MRI plant)' && s4.drawings.find(d => d.id === fl).sort === 5 && (await one('u_admin', `select public.drawing_image($1) as i`, [fl])).i === big);
+const rinfo2 = (await one(null, `select public.gate_info($1) as j`, [rtoken])).j;
+ok('the gate groups areas by floor', rinfo2.zones.some(z => z.name === 'Level 01 corridor' && z.floor === 'Level 01 (MRI plant)'));
+await as('u_admin', `select public.delete_drawing($1)`, [fl]);
+s4 = await snap('u_admin');
+ok('removing a floor keeps its zones but takes them off the drawing', !s4.drawings.some(d => d.id === fl) && s4.zones.find(z => z.name === 'Level 01 corridor').w === null && s4.zones.find(z => z.name === 'Level 01 corridor').drawing_id === null);
+const mri = s4.zones.find(z => z.name === 'MRI scan room' && z.site_id === rccSite.id);
+await as('u_admin', `select public.clear_zone_area($1)`, [mri.id]);
+ok('an area can be taken off its drawing and the zone kept', (await snap('u_admin')).zones.find(z => z.id === mri.id).drawing_id === null);
 
 console.log(fails ? `\n${fails} FAILED` : '\nAll passed');
 process.exit(fails ? 1 : 0);
