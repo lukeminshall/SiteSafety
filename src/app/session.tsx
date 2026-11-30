@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SignIn, SignedIn, SignedOut, useAuth, useUser, useClerk } from '@clerk/clerk-react'
-import { DEMO_USER, LIVE, demoRpc, friendly, liveRpc, type Rpc } from '@/lib/backend'
+import { DEMO_USER, LIVE, demoFiles, demoRpc, friendly, liveClient, liveFiles, liveRpc, type FileStore, type Rpc } from '@/lib/backend'
 import type { OrgSummary, Site, Snapshot } from '@/lib/types'
 import { useToast } from '@/ui'
 
 // ---------- Session: who is using the app and how to reach the database ----------
-interface Session { rpc: Rpc; name: string; email: string | null; live: boolean; signOut?: () => void }
+interface Session { rpc: Rpc; files: FileStore; name: string; email: string | null; live: boolean; signOut?: () => void }
 const SessionCtx = createContext<Session | null>(null)
 export const useSession = () => { const s = useContext(SessionCtx); if (!s) throw new Error('no session'); return s }
 
@@ -25,19 +25,22 @@ export function Staff({ children }: { children: ReactNode }) {
 }
 
 function DemoSession({ children }: { children: ReactNode }) {
-  const value = useMemo<Session>(() => ({ rpc: demoRpc(DEMO_USER), name: 'Demo user', email: null, live: false }), [])
+  const value = useMemo<Session>(() => ({ rpc: demoRpc(DEMO_USER), files: demoFiles(DEMO_USER), name: 'Demo user', email: null, live: false }), [])
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>
 }
 
 function LiveSession({ children }: { children: ReactNode }) {
   const { getToken } = useAuth(), { user } = useUser(), { signOut } = useClerk()
-  const value = useMemo<Session>(() => ({
-    rpc: liveRpc(() => getToken()),
+  const value = useMemo<Session>(() => {
+    const client = liveClient(() => getToken())
+    return {
+    rpc: liveRpc(client),
+    files: liveFiles(client),
     name: user?.fullName || user?.firstName || '',
     email: user?.primaryEmailAddress?.emailAddress ?? null,
     live: true,
     signOut: () => { void signOut() },
-  }), [getToken, user, signOut])
+  }}, [getToken, user, signOut])
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>
 }
 

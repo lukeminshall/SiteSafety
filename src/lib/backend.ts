@@ -12,11 +12,22 @@ export type Rpc = <T>(fn: string, args?: Record<string, unknown>) => Promise<T>
 
 export const DEMO_USER = 'demo-user'
 
-export function liveRpc(getToken?: () => Promise<string | null>): Rpc {
-  const client: SupabaseClient = createClient(URL_ as string, ANON as string, {
+// Drawing files: Supabase Storage when live, the in-browser stand-in in the demo.
+export interface FileStore {
+  put: (path: string, file: Blob) => Promise<void>
+  url: (path: string, downloadAs?: string) => Promise<string>
+  remove: (paths: string[]) => Promise<void>
+}
+const BUCKET = 'drawings'
+
+export function liveClient(getToken?: () => Promise<string | null>): SupabaseClient {
+  return createClient(URL_ as string, ANON as string, {
     auth: { persistSession: false },
     ...(getToken ? { accessToken: async () => (await getToken()) ?? '' } : {}),
   })
+}
+
+export function liveRpc(client: SupabaseClient = liveClient()): Rpc {
   return async <T,>(fn: string, args: Record<string, unknown> = {}) => {
     const { data, error } = await client.rpc(fn, args)
     if (error) throw new Error(error.message)
@@ -24,10 +35,38 @@ export function liveRpc(getToken?: () => Promise<string | null>): Rpc {
   }
 }
 
+export function liveFiles(client: SupabaseClient): FileStore {
+  // Signed links last an hour; reuse them for 50 minutes.
+  const links = new Map<string, { url: string; until: number }>()
+  return {
+    put: async (path, file) => {
+      const { error } = await client.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false })
+      if (error) throw new Error('upload-failed: ' + error.message)
+    },
+    url: async (path, downloadAs) => {
+      const key = path + '|' + (downloadAs ?? ''), hit = links.get(key)
+      if (hit && hit.until > Date.now()) return hit.url
+      const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 3600, downloadAs ? { download: downloadAs } : undefined)
+      if (error || !data) throw new Error('file-not-found')
+      links.set(key, { url: data.signedUrl, until: Date.now() + 50 * 60000 })
+      return data.signedUrl
+    },
+    remove: async paths => { if (paths.length) await client.storage.from(BUCKET).remove(paths) },
+  }
+}
+
 export function demoRpc(sub: string | null): Rpc {
   return async <T,>(fn: string, args: Record<string, unknown> = {}) => {
     const { demoCall } = await import('./demo-db')
     return demoCall<T>(sub, fn, args)
+  }
+}
+
+export function demoFiles(sub: string): FileStore {
+  return {
+    put: async (path, file) => { const m = await import('./demo-db'); await m.demoPutFile(sub, path, file) },
+    url: async path => { const m = await import('./demo-db'); return m.demoFileUrl(sub, path) },
+    remove: async paths => { const m = await import('./demo-db'); await m.demoRemoveFiles(sub, paths) },
   }
 }
 
@@ -56,6 +95,10 @@ const MESSAGES: Record<string, string> = {
   'cannot-remove-self': 'You cannot remove yourself.',
   'not-a-member': 'That person is not a member yet. Invite them first.',
   'bad-hours': 'Extend by 1 to 4 hours.',
+  'upload-failed': 'The drawing could not be uploaded. Check your connection and try again.',
+  'file-not-found': 'That file could not be found.',
+  'drawing-path': 'The drawing could not be saved. Please try again.',
+  'drawing-too-large': 'That drawing is too large. Try a smaller file.',
 }
 export function friendly(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e)

@@ -9,12 +9,12 @@ export async function openPdf(file: File): Promise<PDFDocumentProxy> {
   return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
 }
 
-// Render at up to 3200 px on the long side: sharp enough to zoom into, small
-// enough to store. Steps down if the result is still too big.
-export async function pageToImage(doc: PDFDocumentProxy, n: number): Promise<{ url: string; ratio: number }> {
+// Render at up to 4800 px on the long side, sharp enough to zoom well into,
+// stepping down if the image would be over 12 MB.
+export async function pageToImage(doc: PDFDocumentProxy, n: number): Promise<{ blob: Blob; url: string; ratio: number }> {
   const page = await doc.getPage(n)
   const base = page.getViewport({ scale: 1 })
-  let side = 3200
+  let side = 4800
   for (let i = 0; i < 5; i++) {
     const vp = page.getViewport({ scale: side / Math.max(base.width, base.height) })
     const canvas = document.createElement('canvas')
@@ -22,8 +22,8 @@ export async function pageToImage(doc: PDFDocumentProxy, n: number): Promise<{ u
     const ctx = canvas.getContext('2d')!
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height)
     await page.render({ canvasContext: ctx, viewport: vp }).promise
-    const url = canvas.toDataURL('image/jpeg', 0.86)
-    if (url.length < 4_000_000) return { url, ratio: vp.height / vp.width }
+    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.86))
+    if (blob && blob.size < 12 * 1024 * 1024) return { blob, url: URL.createObjectURL(blob), ratio: vp.height / vp.width }
     side = Math.round(side * 0.75)
   }
   throw new Error('drawing-too-large')

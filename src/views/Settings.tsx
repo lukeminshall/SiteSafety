@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent as RPE } from 'react'
 import { Link } from 'react-router-dom'
-import { useOrg } from '@/app/session'
+import { useOrg, useSession } from '@/app/session'
+import { friendly } from '@/lib/backend'
 import type { Drawing, Role, Site, SiteKind, ZoneKind } from '@/lib/types'
 import { drawingsFor, useDrawingImage } from '@/lib/drawings'
 import { Empty, Field, Modal, PageHead, Pill, Qr, useToast } from '@/ui'
@@ -186,6 +187,15 @@ function Team() {
 // ---------- Drawings: one per floor ----------
 function Floors({ site, onClose }: { site: Site; onClose: () => void }) {
   const { snap, run } = useOrg()
+  const { files } = useSession()
+  const toast = useToast()
+  // Download the original PDF exactly as uploaded.
+  const original = async (d: Drawing) => {
+    try {
+      const url = await files.url(d.source_path!, d.source_name ?? 'drawing.pdf')
+      const a = document.createElement('a'); a.href = url; a.download = d.source_name ?? 'drawing.pdf'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove()
+    } catch (e) { toast(friendly(e)) }
+  }
   const floors = drawingsFor(snap, site.id)
   const [editing, setEditing] = useState<Drawing | 'new' | null>(floors.length ? null : 'new')
   const [removing, setRemoving] = useState<string | null>(null)
@@ -202,13 +212,14 @@ function Floors({ site, onClose }: { site: Site; onClose: () => void }) {
         return (
           <li key={d.id}>
             <Thumb drawing={d} />
-            <div><b>{d.name}</b><span className="muted small">{areas} area{areas === 1 ? '' : 's'} marked</span></div>
+            <div><b>{d.name}</b><span className="muted small">{areas} area{areas === 1 ? '' : 's'} marked</span>
+              {d.source_path && <button className="linkish small" onClick={() => void original(d)}>Original: {d.source_name ?? 'drawing.pdf'}</button>}</div>
             <div className="row">
               <button className="btn sm" aria-label={`Move ${d.name} up`} disabled={i === 0} onClick={() => void move(i, -1)}>↑</button>
               <button className="btn sm" aria-label={`Move ${d.name} down`} disabled={i === floors.length - 1} onClick={() => void move(i, 1)}>↓</button>
               <button className="btn sm" onClick={() => setEditing(d)}>Edit</button>
               {removing === d.id
-                ? <button className="btn sm danger" onClick={() => void run('delete_drawing', { p_drawing: d.id }, `${d.name} removed`).then(() => setRemoving(null))}>Confirm remove</button>
+                ? <button className="btn sm danger" onClick={() => void run<{ image_path: string | null; source_path: string | null }>('delete_drawing', { p_drawing: d.id }, `${d.name} removed`).then(g => { setRemoving(null); if (g) void files.remove([g.image_path, g.source_path].filter((x): x is string => !!x)).catch(() => undefined) })}>Confirm remove</button>
                 : <button className="btn sm danger" onClick={() => setRemoving(d.id)}>Remove</button>}
             </div>
           </li>
@@ -231,12 +242,15 @@ const AREA_KINDS: [ZoneKind, string][] = [['room', 'Work area'], ['clinical', 'O
 
 function DrawingEditor({ site, drawing, onClose }: { site: Site; drawing: Drawing | null; onClose: () => void }) {
   const { snap, run } = useOrg()
+  const { files } = useSession()
   const toast = useToast()
   const zones = snap.zones.filter(z => z.site_id === site.id)
   const current = useDrawingImage(drawing)
   const [name, setName] = useState(drawing?.name ?? (snap.drawings.some(d => d.site_id === site.id) ? '' : 'Ground floor'))
   // A new upload; null keeps the drawing's current image.
   const [image, setImage] = useState<string | null>(null)
+  // What will be uploaded on save: the page image, and the original PDF if there was one.
+  const [upload, setUpload] = useState<{ page: Blob; ext: string; source: File | null } | null>(null)
   const shown = image ?? current
   const [h, setH] = useState<number>(Number(drawing?.plan_h) || 60)
   const [boxes, setBoxes] = useState<Box[]>(zones.filter(z => drawing && z.drawing_id === drawing.id && z.w).map(z => ({ id: z.id, name: z.name, kind: z.kind, x: Number(z.x), y: Number(z.y), w: Number(z.w), h: Number(z.h) })))
@@ -250,33 +264,34 @@ function DrawingEditor({ site, drawing, onClose }: { site: Site; drawing: Drawin
   const [reading, setReading] = useState('')
   const loadPdfPage = async (doc: import('pdfjs-dist').PDFDocumentProxy, n: number) => {
     setReading(`Reading page ${n}…`)
-    try { const { pageToImage } = await import('@/lib/pdf'); const r = await pageToImage(doc, n); setImage(r.url); setH(Math.round(r.ratio * 1000) / 10) }
+    try { const { pageToImage } = await import('@/lib/pdf'); const r = await pageToImage(doc, n); setImage(r.url); setH(Math.round(r.ratio * 1000) / 10); setUpload(u => ({ page: r.blob, ext: 'jpg', source: u?.source ?? null })) }
     catch { toast('That page could not be read. Try exporting it as an image.') }
     setReading('')
   }
   const pick = async (f?: File) => {
     if (!f) return
     if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-      if (f.size > 40 * 1024 * 1024) return toast('That PDF is over 40 MB. Save just the drawing page and try again.')
+      if (f.size > 50 * 1024 * 1024) return toast('That PDF is over 50 MB. Save just the drawing pages and try again.')
       setReading('Opening the PDF…')
+      setUpload(null)
       try {
         const { openPdf } = await import('@/lib/pdf')
         const doc = await openPdf(f)
         setPdf({ doc, pages: doc.numPages, page: 1 })
+        setUpload({ page: new Blob(), ext: 'jpg', source: f })
         await loadPdfPage(doc, 1)
       } catch { setReading(''); toast('That PDF could not be opened. It may be password protected.') }
       return
     }
     setPdf(null)
     if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('Use a PDF, or a PNG, JPG, WebP or SVG image.')
-    if (f.size > 3 * 1024 * 1024) return toast('That image is over 3 MB. Export it at a lower resolution, or upload the PDF instead.')
-    const r = new FileReader()
-    r.onload = () => {
-      const url = String(r.result), img = new Image()
-      img.onload = () => { setImage(url); setH(Math.round((img.naturalHeight / img.naturalWidth) * 1000) / 10 || 60) }
-      img.src = url
+    if (f.size > 25 * 1024 * 1024) return toast('That image is over 25 MB. Export it at a lower resolution, or upload the PDF instead.')
+    const url = URL.createObjectURL(f), img = new Image()
+    img.onload = () => {
+      setImage(url); setH(Math.round((img.naturalHeight / img.naturalWidth) * 1000) / 10 || 60)
+      setUpload({ page: f, ext: ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' } as Record<string, string>)[f.type] ?? 'img', source: null })
     }
-    r.readAsDataURL(f)
+    img.src = url
   }
   const at = (e: RPE) => { const b = area.current!.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 100, y: ((e.clientY - b.top) / b.height) * h } }
   const down = (e: RPE) => { if (naming) return; start.current = at(e); (e.target as Element).setPointerCapture?.(e.pointerId) }
@@ -288,11 +303,31 @@ function DrawingEditor({ site, drawing, onClose }: { site: Site; drawing: Drawin
   const save = async () => {
     if (!shown) return toast('Upload the drawing first.')
     if (name.trim().length < 1) return toast('Name this floor, for example Ground floor or Level 02.')
+    if (upload && !upload.page.size) return toast('The drawing is still being read. Try again in a moment.')
     setBusy(true)
-    let id = drawing?.id
-    if (!id) id = await run<string>('add_drawing', { p_site: site.id, p_name: name, p_image: image, p_h: h })
-    else await run('update_drawing', { p_drawing: id, p_name: name, p_image: image, p_h: image ? h : null, p_sort: null })
-    if (!id) { setBusy(false); return }
+    const id = drawing?.id ?? crypto.randomUUID()
+    // Upload first, under this drawing's own folder, then record it.
+    let paths: { page: string; source: string | null } | null = null
+    if (upload) {
+      const base = `${snap.org.id}/${site.id}/${id}`, n = Date.now().toString(36)
+      try {
+        paths = { page: `${base}/page-${n}.${upload.ext}`, source: upload.source ? `${base}/original-${n}.pdf` : null }
+        await files.put(paths.page, upload.page)
+        if (upload.source && paths.source) await files.put(paths.source, upload.source)
+      } catch (e) { setBusy(false); return toast(friendly(e)) }
+    }
+    const sourceName = upload?.source?.name ?? null
+    if (!drawing) {
+      if (!paths) { setBusy(false); return toast('Upload the drawing first.') }
+      const ok = await run<string>('add_drawing', { p_id: id, p_site: site.id, p_name: name, p_image_path: paths.page, p_source_path: paths.source, p_source_name: sourceName, p_h: h })
+      if (!ok) { await files.remove([paths.page, paths.source].filter((x): x is string => !!x)); setBusy(false); return }
+    } else {
+      await run('update_drawing', { p_drawing: id, p_name: name, p_image: null, p_h: null, p_sort: null })
+      if (paths) {
+        const old = await run<{ image_path: string | null; source_path: string | null }>('set_drawing_file', { p_drawing: id, p_image_path: paths.page, p_source_path: paths.source, p_source_name: sourceName, p_h: h })
+        if (old) await files.remove([old.image_path, old.source_path].filter((x): x is string => !!x)).catch(() => undefined)
+      }
+    }
     await run('set_drawing_areas', { p_drawing: id, p_zones: boxes.map(b => ({ name: b.name, kind: b.kind, x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2) })) })
     for (const z of zones.filter(z => drawing && z.drawing_id === drawing.id && !boxes.some(b => b.id === z.id))) await run('clear_zone_area', { p_zone: z.id })
     setBusy(false); toast('Drawing saved'); onClose()

@@ -37,27 +37,42 @@ async function seed(db: PGlite) {
 
 function getDb() { if (!dbp) dbp = open(); return dbp }
 
-export async function demoCall<T>(sub: string | null, fn: string, args: Record<string, unknown>): Promise<T> {
-  if (!/^[a-z_]+$/.test(fn)) throw new Error('bad function name')
+// Run a query as a given user (or anon), one at a time on the single connection.
+function asUser<T>(sub: string | null, fn: (db: PGlite) => Promise<T>): Promise<T> {
   const run = async () => {
     const db = await getDb()
-    const keys = Object.keys(args)
-    const sql = `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`
-    const params = keys.map(k => { const v = args[k]; return v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v })
     await db.exec('reset role')
     await db.query(`select set_config('request.jwt.claims', $1, false)`, [sub ? JSON.stringify({ sub }) : '{}'])
     await db.exec(sub ? 'set role authenticated' : 'set role anon')
-    try {
-      const res = await db.query<{ r: T }>(sql, params)
-      return res.rows[0]?.r as T
-    } finally {
-      await db.exec('reset role')
-    }
+    try { return await fn(db) } finally { await db.exec('reset role') }
   }
-  // One connection, so calls run one at a time.
   const p = queue.then(run, run)
   queue = p.catch(() => undefined)
   return p
+}
+
+export async function demoCall<T>(sub: string | null, fn: string, args: Record<string, unknown>): Promise<T> {
+  if (!/^[a-z_]+$/.test(fn)) throw new Error('bad function name')
+  const keys = Object.keys(args)
+  const sql = `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`
+  const params = keys.map(k => { const v = args[k]; return v !== null && typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v })
+  return asUser(sub, async db => (await db.query<{ r: T }>(sql, params)).rows[0]?.r as T)
+}
+
+// The demo's file storage: the storage.objects stand-in, under the same rules as the real bucket.
+const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(b) })
+export async function demoPutFile(sub: string, path: string, file: Blob) {
+  const data = await toDataUrl(file)
+  try { await asUser(sub, db => db.query(`insert into storage.objects (bucket_id, name, demo_data) values ('drawings', $1, $2)`, [path, data])) }
+  catch (e) { throw new Error('upload-failed: ' + (e instanceof Error ? e.message : '')) }
+}
+export async function demoFileUrl(sub: string, path: string): Promise<string> {
+  const r = await asUser(sub, db => db.query<{ d: string }>(`select demo_data as d from storage.objects where bucket_id = 'drawings' and name = $1`, [path]))
+  if (!r.rows[0]) throw new Error('file-not-found')
+  return r.rows[0].d
+}
+export async function demoRemoveFiles(sub: string, paths: string[]) {
+  if (paths.length) await asUser(sub, db => db.query(`delete from storage.objects where bucket_id = 'drawings' and name = any($1)`, [paths]))
 }
 
 export async function resetDemo() {

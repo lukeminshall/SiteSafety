@@ -9,7 +9,13 @@ export interface Site {
   manager_name: string | null; phase: string | null; progress: number; colour: string; gate_token: string; active: boolean
   plan_w: number; plan_h: number
 }
-export interface Drawing { id: string; site_id: string; name: string; sort: number; plan_h: number; updated_at: string; image: string | null }
+export interface Drawing {
+  id: string; site_id: string; name: string; sort: number; plan_h: number; updated_at: string
+  image: string | null            // a public URL (the demo drawings) or null
+  image_path: string | null       // the page image in the drawings bucket
+  source_path: string | null      // the original PDF, when there was one
+  source_name: string | null
+}
 export type ZoneKind = 'room' | 'clinical' | 'mri' | 'plant' | 'external' | 'route'
 export interface Zone { id: string; site_id: string; name: string; x: number | null; y: number | null; w: number | null; h: number | null; kind: ZoneKind; drawing_id: string | null }
 export interface Approver { id: string; site_id: string; role: string; user_id: string; display_name: string; email: string | null }
